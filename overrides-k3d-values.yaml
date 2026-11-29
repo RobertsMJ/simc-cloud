@@ -5,6 +5,8 @@ appDefaults:
     pullPolicy: Always
   env:
     LOG_LEVEL: info
+monitoring:
+  enabled: false
 gateway:
   hostnames:
     - simc.k3d.localhost

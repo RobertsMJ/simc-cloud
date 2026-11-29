@@ -8,7 +8,9 @@
 {{ include "simc-chart.app.consumer" $ctx }}
 {{- end }}
 {{ include "simc-chart.app.env" $ctx }}
+{{- if $.Values.monitoring.enabled }}
 {{ include "simc-chart.app.podmonitor" $ctx }}
+{{- end }}
 {{- if $app.ports }}
 {{ include "simc-chart.app.service" $ctx }}
 {{- end }}

@@ -50,7 +50,7 @@ spec:
           {{- end }}
           {{- if .app.db }}
           env:
-            {{- include "simc-chart.postgres.connectionData" $ | nindent 12 }}
+            {{- include "simc-chart.postgres.env" $ | nindent 12 }}
           {{- end }}
           ports:
             - name: admin

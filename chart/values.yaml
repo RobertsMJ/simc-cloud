@@ -68,6 +68,11 @@ gateway:
 autoscaling:
   natsMonitoringEndpoint: nats-headless.nats.svc.cluster.local:8222
 
+# Integration with the homelab monitoring stack: a PodMonitor per app (Prometheus Operator CRDs)
+# and Grafana dashboards in the `monitoring` namespace. Disable on clusters without that stack.
+monitoring:
+  enabled: true
+
 apps:
   target-dummy:
     component: worker
