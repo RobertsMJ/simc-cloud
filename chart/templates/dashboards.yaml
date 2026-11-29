@@ -1,3 +1,4 @@
+{{- if .Values.monitoring.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,3 +9,4 @@ metadata:
 data:
   natsx.json: |-
 {{ .Files.Get "dashboards/natsx.json" | indent 4 }}
+{{- end }}
