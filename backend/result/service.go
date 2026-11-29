@@ -36,9 +36,11 @@ func (s *Service) Handle(ctx context.Context, result models.SimCompleted) error 
 
 	_, err := s.repo.RecordResult(ctx, models.JobResult{
 		JobID:             result.JobID,
-		SimcVersion:       result.Result.GitRevision,
-		BaselineDPS:       result.Result.Sim.Statistics.RaidDPS.Mean,
-		BaselineDPSStdErr: result.Result.Sim.Statistics.RaidDPS.StdDev,
+		Status:            result.Status,
+		Error:             result.ErrorMessage,
+		SimcVersion:       &result.Result.GitRevision,
+		BaselineDPS:       &result.Result.Sim.Statistics.RaidDPS.Mean,
+		BaselineDPSStdErr: &result.Result.Sim.Statistics.RaidDPS.MeanStdDev,
 		Gearsets:          gs,
 	})
 	return err

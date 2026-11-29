@@ -16,6 +16,8 @@ type Job struct {
 	BaselineDPS       *float64   `json:"baseline_dps,omitempty" db:"baseline_dps"`
 	BaselineDPSStdErr *float64   `json:"baseline_dps_std_err,omitempty" db:"baseline_dps_std_err"`
 	Error             *string    `json:"error,omitempty" db:"error"`
+
+	Gearsets []GearsetResult `json:"gearsets,omitempty" db:"gearsets"`
 }
 
 // Status values are constrained by the jobs.status CHECK constraint.
@@ -42,8 +44,10 @@ type Candidates struct {
 
 type JobResult struct {
 	JobID             string
-	SimcVersion       string
-	BaselineDPS       float64
-	BaselineDPSStdErr float64
+	SimcVersion       *string
+	Status            Status
+	Error             *string
+	BaselineDPS       *float64
+	BaselineDPSStdErr *float64
 	Gearsets          []GearsetResult
 }

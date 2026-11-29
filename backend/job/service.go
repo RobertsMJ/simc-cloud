@@ -9,7 +9,6 @@ import (
 	"github.com/RobertsMJ/simc-cloud/backend/models"
 	"github.com/RobertsMJ/simc-cloud/backend/simc"
 	"github.com/RobertsMJ/simc-cloud/backend/transport/queue"
-	"github.com/google/uuid"
 )
 
 type GearsetCounter interface {
@@ -40,7 +39,7 @@ func NewService(
 	}
 }
 
-func (s *Service) Create(ctx context.Context, spec models.JobSpec) (models.Job, error) {
+func (s *Service) Create(ctx context.Context, id string, spec models.JobSpec) (models.Job, error) {
 	// Check that the number of possible gearsets is within acceptable limits
 	if count := s.gearsetService.CountGearsets(spec.Base, spec.Options); count > s.config.MaxGearsets {
 		return models.Job{}, fmt.Errorf("too many possible gearsets: %d", count)
@@ -48,7 +47,7 @@ func (s *Service) Create(ctx context.Context, spec models.JobSpec) (models.Job, 
 
 	// Create the job instance that we're working with
 	job := models.Job{
-		ID:        uuid.NewString(),
+		ID:        id,
 		Status:    models.StatusPending,
 		Spec:      spec,
 		CreatedAt: time.Now(),
@@ -69,4 +68,8 @@ func (s *Service) Create(ctx context.Context, spec models.JobSpec) (models.Job, 
 		return models.Job{}, err
 	}
 	return job, nil
+}
+
+func (s *Service) FindByID(ctx context.Context, id string) (models.Job, error) {
+	return s.repo.FindByID(ctx, id)
 }
