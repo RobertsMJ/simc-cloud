@@ -7,6 +7,10 @@ type GenerateGearsets struct {
 	Spec  JobSpec
 }
 
+// MessageID is per job because a job's gearsets only need generating once. The
+// prefix keeps it from colliding with other messages about the same job.
+func (g GenerateGearsets) MessageID() string { return "generate-gearsets/" + g.JobID }
+
 // GearsetResult is one profileset's result.
 // ID is the profileset name, simc.Loadout.Hash().
 type GearsetResult struct {

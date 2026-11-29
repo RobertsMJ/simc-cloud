@@ -43,7 +43,12 @@ func (p *Publisher[T]) publish(ctx context.Context, msg T) error {
 		return errors.Join(queue.ErrFatal, fmt.Errorf("failed to marshal message: %w", err))
 	}
 
-	ack, err := p.js.Publish(ctx, p.cfg.Subject, data)
+	var opts []jetstream.PublishOpt
+	if m, ok := any(msg).(queue.Identifiable); ok {
+		opts = append(opts, jetstream.WithMsgID(m.MessageID()))
+	}
+
+	ack, err := p.js.Publish(ctx, p.cfg.Subject, data, opts...)
 	if err != nil {
 		p.logger.Error("failed to publish message", "error", err)
 		if errors.Is(err, nats.ErrMaxPayload) {
@@ -52,6 +57,6 @@ func (p *Publisher[T]) publish(ctx context.Context, msg T) error {
 		return err
 	}
 
-	p.logger.Debug("message published", "sequence", ack.Sequence)
+	p.logger.Debug("message published", "sequence", ack.Sequence, "duplicate", ack.Duplicate)
 	return nil
 }

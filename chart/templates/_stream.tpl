@@ -13,4 +13,5 @@ spec:
     {{- .stream.subjects | toYaml | nindent 4 }}
   storage: {{ .stream.storage | default "memory" }}
   maxAge: {{ .stream.maxAge | default "1h" }}
+  duplicateWindow: {{ .stream.duplicateWindow | default "2m" }}
 {{- end }}

@@ -1,6 +1,7 @@
 ---
 paths:
   - "**/*.md"
+  - "**/*.go"
 ---
 
 # Documentation Rules

@@ -11,5 +11,6 @@
     "files.associations": {
         "chart/**/*.yaml": "helm-template",
         "chart/**/*.tpl": "helm-template"
-    }
+    },
+    "go.buildTags": "integration"
 }
