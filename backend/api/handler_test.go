@@ -26,8 +26,8 @@ func TestApiHandlerTestSuite(t *testing.T) {
 }
 
 func (suite *ApiHandlerTestSuite) SetupTest() {
-	_, suite.Api = humatest.New(suite.T())
 	log := slog.Default()
+	_, suite.Api = humatest.New(suite.T(), api.HumaConfig(&api.Config{Name: "test", Version: "test"}, log))
 	profileSvc := profile.NewService(log)
 	profileHandler := api.NewProfileHandler(log, profileSvc)
 	profileHandler.RegisterHandler(suite.Api)

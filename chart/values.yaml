@@ -52,6 +52,7 @@ streams:
     subjects: ["simc.>"]
     storage: file
     maxAge: 4h
+    duplicateWindow: 2m
     retention: limits
   # TODO
   # simc-dlq:

@@ -2,10 +2,15 @@ package db
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 
+	"github.com/RobertsMJ/simc-cloud/backend/job"
 	"github.com/RobertsMJ/simc-cloud/backend/models"
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -21,13 +26,24 @@ func NewJobRepository(log *slog.Logger, pool *pgxpool.Pool) *JobRepository {
 	}
 }
 
-func (r *JobRepository) Create(ctx context.Context, job models.Job) error {
-	_, err := r.pool.Exec(ctx, `insert into jobs (
-		id,
-		status,
-		spec
-	) values ($1, $2, $3)`, job.ID, job.Status, job.Spec)
-	return err
+func (r *JobRepository) Create(ctx context.Context, j models.Job) (models.Job, bool, error) {
+	// The no-op update makes a replay return a row; its WHERE makes a different spec return none.
+	var created bool
+	err := r.pool.QueryRow(ctx,
+		`INSERT INTO jobs (id, status, spec) VALUES ($1, $2, $3)
+		ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id WHERE jobs.spec = EXCLUDED.spec
+		RETURNING old.id IS NULL`,
+		j.ID, j.Status, j.Spec,
+	).Scan(&created)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Job{}, false, job.ErrConflict
+	}
+	if err != nil {
+		return models.Job{}, false, invalidInput(err)
+	}
+
+	stored, err := r.FindByID(ctx, j.ID)
+	return stored, created, err
 }
 
 func (r *JobRepository) FindByID(ctx context.Context, id string) (models.Job, error) {
@@ -51,13 +67,22 @@ func (r *JobRepository) FindByID(ctx context.Context, id string) (models.Job, er
 		id,
 	)
 	if err != nil {
-		return models.Job{}, err
+		return models.Job{}, invalidInput(err)
 	}
 	defer rows.Close()
 
-	job, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Job])
+	j, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Job])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Job{}, job.ErrNotFound
+	}
+	return j, invalidInput(err)
+}
 
-	return job, err
+func invalidInput(err error) error {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgerrcode.IsDataException(pgErr.Code) {
+		return fmt.Errorf("%w: %w", job.ErrInvalidInput, err)
+	}
+	return err
 }
 
 func (r *JobRepository) RecordResult(ctx context.Context, result models.JobResult) (bool, error) {
