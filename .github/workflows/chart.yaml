@@ -1,11 +1,5 @@
 name: Chart
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "chart/**"
-      - ".github/workflows/chart.yaml"
   workflow_call:
 
 jobs:

@@ -1,11 +1,5 @@
 name: Backend
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yaml"
   workflow_call:
 
 jobs:
@@ -22,16 +16,19 @@ jobs:
       - name: Install Task
         uses: go-task/setup-task@v2
 
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          install-only: true
+
       - name: Format
         run: |
           task backend:format
           git diff --exit-code
 
-      - name: Setup golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.15.0
-          working-directory: backend
+      - name: Lint
+        run: task backend:lint
 
       - name: Test
         run: task backend:test
@@ -40,4 +37,5 @@ jobs:
         run: task backend:test:integration
 
       - name: Build
+        if: github.event_name == 'pull_request'
         run: task backend:build
