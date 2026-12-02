@@ -35,6 +35,21 @@ Prerequisites:
 - Create cluster (`task cluster:create`)
 - Homelab repo at `../homelab`
 
+### macOS (Colima)
+
+The upstream simc image is amd64-only, so on Apple Silicon `target-dummy` compiles simc from source for arm64 (see `backend/Dockerfile`). Builds and pushes run inside the Colima VM, not on the Mac, which needs this in `~/.colima/default/colima.yaml`, followed by `colima stop && colima start`:
+
+```yaml
+cpu: 4
+memory: 8 # the simc compile stalls at the 2 GiB default
+network:
+  dnsHosts:
+    registry.localhost: 127.0.0.1 # the VM can't resolve the k3d registry's name otherwise
+docker:
+  insecure-registries:
+    - registry.localhost:5000 # the k3d registry is HTTP-only
+```
+
 Local deployment
 
 - `task cluster:create`
