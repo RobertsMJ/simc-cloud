@@ -1,8 +1,9 @@
 CREATE TABLE jobs (
   id                   uuid PRIMARY KEY,
-  status               text NOT NULL CHECK (status IN ('pending', 'done', 'error')),
+  status               text NOT NULL CHECK (status IN ('pending', 'in_progress', 'done', 'error')),
   spec                 jsonb NOT NULL,
   created_at           timestamptz NOT NULL DEFAULT now(),
+  started_at           timestamptz,
   completed_at         timestamptz,
   simc_version         text,
   baseline_dps         double precision,

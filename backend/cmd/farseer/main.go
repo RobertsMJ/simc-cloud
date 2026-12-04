@@ -6,18 +6,20 @@ import (
 	"github.com/RobertsMJ/simc-cloud/backend/platform"
 	"github.com/RobertsMJ/simc-cloud/backend/platform/natsx"
 	"github.com/RobertsMJ/simc-cloud/backend/platform/postgresx"
-	"github.com/RobertsMJ/simc-cloud/backend/result"
+	"github.com/RobertsMJ/simc-cloud/backend/status"
 	"go.uber.org/fx"
 )
+
+var _ status.Repo = (*db.JobRepository)(nil)
 
 func BuildOptions() []fx.Option {
 	return []fx.Option{
 		natsx.Module,
 		postgresx.Module,
 		fx.Provide(
-			fx.Annotate(db.NewJobRepository, fx.As(new(result.Repo))),
+			fx.Annotate(db.NewJobRepository, fx.As(new(status.Repo))),
 		),
-		natsx.NewConsumerModule[models.SimCompleted](result.NewService),
+		natsx.NewConsumerModule[models.SimStatusChanged](status.NewService),
 	}
 }
 

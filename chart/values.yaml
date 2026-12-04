@@ -49,7 +49,9 @@ migrate:
 
 streams:
   simc-stream:
-    subjects: ["simc.>"]
+    subjects:
+      - simc.sims.>
+      - simc.jobs.>
     storage: file
     maxAge: 4h
     duplicateWindow: 2m
@@ -104,7 +106,7 @@ apps:
     publisher:
       farseer:
         streamName: simc-stream
-        subject: simc.sims.completed
+        subject: simc.sims.updated
     probes:
       liveness:
         timeoutSeconds: 5
@@ -118,7 +120,7 @@ apps:
     consumer:
       streamName: simc-stream
       durableName: farseer
-      filterSubject: simc.sims.completed
+      filterSubject: simc.sims.updated
   blacksmith:
     component: worker
     image:

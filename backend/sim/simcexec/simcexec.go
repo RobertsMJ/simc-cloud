@@ -61,6 +61,9 @@ func (s SimcExec) Run(ctx context.Context, in sim.Input) (simc.Report, error) {
 	}
 
 	if err := cmd.Start(); err != nil {
+		if ctxErr := context.Cause(ctx); ctxErr != nil {
+			return simc.Report{}, fmt.Errorf("simc cancelled: %w", ctxErr)
+		}
 		return simc.Report{}, fmt.Errorf("simc execute: %w", err)
 	}
 

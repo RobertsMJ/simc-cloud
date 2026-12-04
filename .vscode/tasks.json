@@ -11,7 +11,8 @@
         {
             "label": "port forward postgres",
             "type": "shell",
-            "command": "task cluster:port-forward-postgres"
+            "command": "task cluster:port-forward-postgres",
+            "problemMatcher": []
         }
     ]
 }
