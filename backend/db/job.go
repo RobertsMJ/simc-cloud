@@ -26,6 +26,7 @@ func NewJobRepository(log *slog.Logger, pool *pgxpool.Pool) *JobRepository {
 	}
 }
 
+// Create inserts a new job into the database. If a job with the same spec already exists, it returns an error.
 func (r *JobRepository) Create(ctx context.Context, j models.Job) (models.Job, bool, error) {
 	// The no-op update makes a replay return a row; its WHERE makes a different spec return none.
 	var created bool
@@ -46,6 +47,7 @@ func (r *JobRepository) Create(ctx context.Context, j models.Job) (models.Job, b
 	return stored, created, err
 }
 
+// FindByID retrieves a job by its ID, including its associated gearset results. Returns an error if no job is found.
 func (r *JobRepository) FindByID(ctx context.Context, id string) (models.Job, error) {
 	rows, err := r.pool.Query(
 		ctx,
@@ -85,23 +87,39 @@ func invalidInput(err error) error {
 	return err
 }
 
-func (r *JobRepository) RecordResult(ctx context.Context, result models.JobResult) (bool, error) {
-	if err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+// StartJob sets the status of a job to 'in_progress' and records the start time.
+func (r *JobRepository) StartJob(ctx context.Context, id string) error {
+	_, err := r.pool.Exec(
+		ctx,
+		`UPDATE jobs
+			SET
+				status='in_progress',
+				started_at=now()
+			WHERE id=@id AND status = 'pending'`,
+		pgx.NamedArgs{
+			"id":     id,
+			"status": models.StatusInProgress,
+		},
+	)
+	return err
+}
+
+// CompleteJob sets the status of a job to 'done', records the completion time, and stores the simulation results. It also inserts the associated gearset results.
+func (r *JobRepository) CompleteJob(ctx context.Context, result models.JobResult) error {
+	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(
 			ctx,
 			`UPDATE jobs
 			SET
 				status=@status,
 				completed_at=now(),
-				error=@error,
 				simc_version=@simc_version,
 				baseline_dps=@baseline_dps,
 				baseline_dps_std_err=@baseline_dps_std_err
-			WHERE id=@id AND status='pending'`,
+			WHERE id=@id AND status IN ('pending', 'in_progress')`,
 			pgx.NamedArgs{
 				"id":                   result.JobID,
-				"status":               result.Status,
-				"error":                result.Error,
+				"status":               models.StatusDone,
 				"simc_version":         result.SimcVersion,
 				"baseline_dps":         result.BaselineDPS,
 				"baseline_dps_std_err": result.BaselineDPSStdErr,
@@ -113,6 +131,10 @@ func (r *JobRepository) RecordResult(ctx context.Context, result models.JobResul
 		if tag.RowsAffected() == 0 {
 			return nil
 		} // already recorded
+
+		if len(result.Gearsets) == 0 {
+			return nil
+		}
 
 		_, err = tx.CopyFrom(
 			ctx,
@@ -137,8 +159,24 @@ func (r *JobRepository) RecordResult(ctx context.Context, result models.JobResul
 		)
 
 		return err
-	}); err != nil {
-		return false, err
-	}
-	return true, nil
+	})
+}
+
+// FailJob sets the status of a job to 'error', records the completion time, and stores the error message
+func (r *JobRepository) FailJob(ctx context.Context, result models.JobResult) error {
+	_, err := r.pool.Exec(
+		ctx,
+		`UPDATE jobs
+			SET
+				status=@status,
+				completed_at=now(),
+				error=@error
+			WHERE id=@id AND status IN ('pending', 'in_progress')`,
+		pgx.NamedArgs{
+			"id":     result.JobID,
+			"status": models.StatusError,
+			"error":  result.Error,
+		},
+	)
+	return err
 }

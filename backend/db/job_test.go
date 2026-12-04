@@ -5,9 +5,11 @@ package db_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/RobertsMJ/simc-cloud/backend/cmd/migrate/migrations"
 	"github.com/RobertsMJ/simc-cloud/backend/db"
@@ -73,6 +75,10 @@ func (s *JobRepositoryTestSuite) TearDownSuite() {
 func (s *JobRepositoryTestSuite) SetupTest() {
 	_, err := s.pool.Exec(context.Background(), "TRUNCATE jobs CASCADE")
 	s.Require().NoError(err)
+}
+
+func (s *JobRepositoryTestSuite) SetupSubTest() {
+	s.SetupTest()
 }
 
 func newJob(name string) models.Job {
@@ -192,4 +198,178 @@ func (s *JobRepositoryTestSuite) TestFindByID_Found() {
 	s.Require().NoError(err)
 	s.Equal(jobID, got.ID)
 	s.Equal(newJob("kestw").Spec, got.Spec)
+}
+
+// seed stores a job in from with raw SQL, so seeding doesn't depend on the code under test.
+func (s *JobRepositoryTestSuite) seed(from models.Status) models.Job {
+	ctx := context.Background()
+	_, _, err := s.underTest.Create(ctx, newJob("kestw"))
+	s.Require().NoError(err)
+	_, err = s.pool.Exec(ctx,
+		`UPDATE jobs SET
+			status = $2,
+			started_at = CASE WHEN $2 <> 'pending' THEN now() - interval '1 minute' END,
+			completed_at = CASE WHEN $2 IN ('done', 'error') THEN now() - interval '1 minute' END,
+			error = CASE WHEN $2 = 'error' THEN 'seeded failure' END
+		WHERE id = $1`,
+		jobID, string(from))
+	s.Require().NoError(err)
+	if from == models.StatusDone {
+		_, err = s.pool.Exec(ctx,
+			`INSERT INTO gearset_results (job_id, gearset_id, loadout, dps, dps_std_err) VALUES ($1, 'seeded-gs', '{}', 100000, 10)`, jobID)
+		s.Require().NoError(err)
+	}
+
+	stored, err := s.underTest.FindByID(ctx, jobID)
+	s.Require().NoError(err)
+	return stored
+}
+
+func newUpdate(to models.Status) models.JobResult {
+	update := models.JobResult{JobID: jobID, Status: to}
+	switch to {
+	case models.StatusDone:
+		update.SimcVersion = new("abc123")
+		update.BaselineDPS = new(150000.0)
+		update.BaselineDPSStdErr = new(12.5)
+		update.Gearsets = []models.GearsetResult{
+			{JobID: jobID, ID: "gs-1", DPS: 151000, DPSStdErr: 11},
+			{JobID: jobID, ID: "gs-2", DPS: 149000, DPSStdErr: 13},
+		}
+	case models.StatusError:
+		update.Error = new("simc exited with status 1")
+	}
+	return update
+}
+
+func (s *JobRepositoryTestSuite) startedAt() *time.Time {
+	var startedAt *time.Time
+	s.Require().NoError(s.pool.QueryRow(context.Background(),
+		`SELECT started_at FROM jobs WHERE id = $1`, jobID).Scan(&startedAt))
+	return startedAt
+}
+
+func gearsetIDs(gearsets []models.GearsetResult) []string {
+	ids := make([]string, 0, len(gearsets))
+	for _, g := range gearsets {
+		ids = append(ids, g.ID)
+	}
+	return ids
+}
+
+func (s *JobRepositoryTestSuite) TestJobs_Transitions() {
+	cases := []struct {
+		from, to, expected models.Status
+	}{
+		{models.StatusPending, models.StatusInProgress, models.StatusInProgress},
+		// The started event can be lost or processed after the completion.
+		{models.StatusPending, models.StatusDone, models.StatusDone},
+		{models.StatusPending, models.StatusError, models.StatusError},
+		{models.StatusInProgress, models.StatusInProgress, models.StatusInProgress},
+		{models.StatusInProgress, models.StatusDone, models.StatusDone},
+		{models.StatusInProgress, models.StatusError, models.StatusError},
+		{models.StatusDone, models.StatusInProgress, models.StatusDone},
+		{models.StatusDone, models.StatusDone, models.StatusDone},
+		{models.StatusDone, models.StatusError, models.StatusDone},
+		{models.StatusError, models.StatusInProgress, models.StatusError},
+		{models.StatusError, models.StatusDone, models.StatusError},
+		{models.StatusError, models.StatusError, models.StatusError},
+	}
+	for _, tc := range cases {
+		s.Run(fmt.Sprintf("%s to %s", tc.from, tc.to), func() {
+			s.seed(tc.from)
+
+			var err error
+			switch tc.to {
+			case models.StatusInProgress:
+				err = s.underTest.StartJob(context.Background(), jobID)
+			case models.StatusDone:
+				err = s.underTest.CompleteJob(context.Background(), newUpdate(tc.to))
+			case models.StatusError:
+				err = s.underTest.FailJob(context.Background(), newUpdate(tc.to))
+			default:
+				err = fmt.Errorf("unsupported transition to %s", tc.to)
+			}
+
+			s.Require().NoError(err)
+			after, err := s.underTest.FindByID(context.Background(), jobID)
+			s.Require().NoError(err)
+			s.Equal(tc.expected, after.Status)
+		})
+	}
+}
+
+func (s *JobRepositoryTestSuite) TestStartJob_StartRecordsStartedAt() {
+	s.seed(models.StatusPending)
+
+	err := s.underTest.StartJob(context.Background(), jobID)
+
+	s.Require().NoError(err)
+	got, err := s.underTest.FindByID(context.Background(), jobID)
+	s.Require().NoError(err)
+	s.NotNil(s.startedAt())
+	s.Nil(got.CompletedAt, "a started job isn't completed")
+}
+
+func (s *JobRepositoryTestSuite) TestFinishJob_DoneRecordsResults() {
+	s.seed(models.StatusInProgress)
+	startedAt := s.startedAt()
+	update := newUpdate(models.StatusDone)
+
+	err := s.underTest.CompleteJob(context.Background(), update)
+
+	s.Require().NoError(err)
+	got, err := s.underTest.FindByID(context.Background(), jobID)
+	s.Require().NoError(err)
+	s.NotNil(got.CompletedAt)
+	s.Equal(update.SimcVersion, got.SimcVersion)
+	s.Equal(update.BaselineDPS, got.BaselineDPS)
+	s.Equal(update.BaselineDPSStdErr, got.BaselineDPSStdErr)
+	s.Nil(got.Error)
+	s.ElementsMatch(gearsetIDs(update.Gearsets), gearsetIDs(got.Gearsets))
+	s.Equal(startedAt, s.startedAt(), "completion keeps when the job started")
+}
+
+func (s *JobRepositoryTestSuite) TestFinishJob_ErrorRecordsMessage() {
+	s.seed(models.StatusInProgress)
+	update := newUpdate(models.StatusError)
+
+	err := s.underTest.FailJob(context.Background(), update)
+
+	s.Require().NoError(err)
+	got, err := s.underTest.FindByID(context.Background(), jobID)
+	s.Require().NoError(err)
+	s.NotNil(got.CompletedAt)
+	s.Equal(update.Error, got.Error)
+	s.Empty(got.Gearsets)
+}
+
+func (s *JobRepositoryTestSuite) TestFinishJob_UnknownJob() {
+	err := s.underTest.CompleteJob(context.Background(), newUpdate(models.StatusDone))
+
+	s.NoError(err)
+}
+
+func (s *JobRepositoryTestSuite) TestFinishJob_ConcurrentDuplicateCompletionsApplyOnce() {
+	s.seed(models.StatusInProgress)
+	const n = 20
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		errs []error
+	)
+	for range n {
+		wg.Go(func() {
+			err := s.underTest.CompleteJob(context.Background(), newUpdate(models.StatusDone))
+			mu.Lock()
+			defer mu.Unlock()
+			errs = append(errs, err)
+		})
+	}
+	wg.Wait()
+
+	s.NoError(errors.Join(errs...))
+	got, err := s.underTest.FindByID(context.Background(), jobID)
+	s.Require().NoError(err)
+	s.Len(got.Gearsets, 2)
 }

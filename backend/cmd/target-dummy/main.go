@@ -18,7 +18,7 @@ func BuildOptions() []fx.Option {
 			sim.NewConfig,
 			fx.Annotate(simcexec.New, fx.As(new(sim.Simulator))),
 		),
-		natsx.NewPublisherModule[models.SimCompleted]("farseer"),
+		natsx.NewPublisherModule[models.SimStatusChanged]("farseer"),
 		natsx.NewConsumerModule[models.RunSim](sim.NewService),
 	}
 }

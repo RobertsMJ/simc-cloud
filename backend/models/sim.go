@@ -14,7 +14,7 @@ type RunSim struct {
 	Input    string                  `json:"input"`
 }
 
-type SimCompleted struct {
+type SimStatusChanged struct {
 	JobID        string                  `json:"job_id"`
 	Status       Status                  `json:"status"`
 	ErrorMessage *string                 `json:"error_message,omitempty"`

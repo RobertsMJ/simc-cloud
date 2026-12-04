@@ -24,9 +24,10 @@ type Job struct {
 type Status string
 
 const (
-	StatusPending Status = "pending"
-	StatusDone    Status = "done"
-	StatusError   Status = "error"
+	StatusPending    Status = "pending"
+	StatusInProgress Status = "in_progress"
+	StatusDone       Status = "done"
+	StatusError      Status = "error"
 )
 
 type JobSpec struct {
