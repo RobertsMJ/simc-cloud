@@ -6,7 +6,7 @@ FROM scratch AS simc-amd64
 COPY --from=simulationcraftorg/simc:1215-2026-10-23-73a372b /app/SimulationCraft/simc /simc
 
 # No PGO, unlike simc's own Dockerfile: it doubled build time with no measurable runtime gain.
-FROM alpine:3.24 AS simc-arm64
+FROM alpine:3.25 AS simc-arm64
 ARG SIMC_COMMIT=73a372b76188c703e48729caded3258cdc5b726b
 RUN apk --no-cache add clang-dev curl-dev g++ make
 ADD --unpack=true https://github.com/simulationcraft/simc/archive/${SIMC_COMMIT}.tar.gz /src
