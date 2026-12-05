@@ -30,3 +30,5 @@ paths:
 - Tests use testify/suite: a <Thing>TestSuite struct embedding suite.Suite, a Test<Thing>TestSuite runner, and one method per behaviour.
 - Repetitive test cases should be parameterized and run following the pattern of (suite.Suite) Run(name string, subtest func())
 - Prefer external test packages (`package x_test`); use the internal package only to test unexported behaviour.
+- Tests must not encode hard time dependencies, waits, or sleeps.
+- Use testcontainers for integration tests that require an external service.

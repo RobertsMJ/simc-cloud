@@ -6,6 +6,7 @@ import (
 
 	"github.com/RobertsMJ/simc-cloud/backend/config"
 	"github.com/RobertsMJ/simc-cloud/backend/platform/admin"
+	"github.com/RobertsMJ/simc-cloud/backend/platform/httpx"
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 )
@@ -25,7 +26,7 @@ func DefaultOptions() []fx.Option {
 
 	return []fx.Option{
 		stopTimeout(),
-		fx.Provide(NewLogger),
+		fx.Provide(NewLogger, httpx.NewDraining),
 		fx.WithLogger(newLogger),
 		admin.Module,
 	}

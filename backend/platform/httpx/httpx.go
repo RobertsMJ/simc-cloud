@@ -9,20 +9,22 @@ import (
 )
 
 type Server struct {
-	server *http.Server
-	logger *slog.Logger
-	done   chan error
+	server   *http.Server
+	logger   *slog.Logger
+	done     chan error
+	draining *Draining
 }
 
-func NewServer(config *Config, logger *slog.Logger, handler http.Handler) *Server {
+func NewServer(config *Config, logger *slog.Logger, draining *Draining, handler http.Handler) *Server {
 	return &Server{
 		server: &http.Server{
 			Addr:              net.JoinHostPort(config.Host, config.Port),
 			Handler:           handler,
 			ReadHeaderTimeout: config.Timeout,
 		},
-		logger: logger.With("id", config.ID),
-		done:   make(chan error, 1),
+		logger:   logger.With("id", config.ID),
+		done:     make(chan error, 1),
+		draining: draining,
 	}
 }
 
@@ -46,6 +48,7 @@ func (s *Server) Start() error {
 }
 
 func (s *Server) Stop(ctx context.Context) error {
+	s.draining.Start() // drain long-lived handlers so we can actually shut down gracefully
 	if err := s.server.Shutdown(ctx); err != nil {
 		s.logger.Error("failed to shut down server", "err", err)
 		return err

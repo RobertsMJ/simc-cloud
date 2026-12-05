@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/RobertsMJ/simc-cloud/backend/simc"
@@ -30,6 +31,10 @@ const (
 	StatusError      Status = "error"
 )
 
+func (s Status) IsTerminal() bool {
+	return s == StatusDone || s == StatusError
+}
+
 type JobSpec struct {
 	Character simc.Character `json:"character"`
 	Base      simc.Loadout   `json:"base"`
@@ -44,11 +49,25 @@ type Candidates struct {
 }
 
 type JobResult struct {
-	JobID             string
-	SimcVersion       *string
-	Status            Status
-	Error             *string
-	BaselineDPS       *float64
-	BaselineDPSStdErr *float64
-	Gearsets          []GearsetResult
+	JobID             string          `json:"job_id"`
+	SimcVersion       *string         `json:"simc_version,omitempty"`
+	Status            Status          `json:"status"`
+	Error             *string         `json:"error,omitempty"`
+	BaselineDPS       *float64        `json:"baseline_dps,omitempty"`
+	BaselineDPSStdErr *float64        `json:"baseline_dps_std_err,omitempty"`
+	Gearsets          []GearsetResult `json:"gearsets,omitempty"`
+}
+
+type JobStatusChanged struct {
+	JobID  string  `json:"job_id"`
+	Status Status  `json:"status"`
+	Error  *string `json:"error,omitempty"`
+}
+
+func (j JobStatusChanged) MessageID() string {
+	return fmt.Sprintf("job-status/%s/%s", j.JobID, j.Status)
+}
+
+func (j JobStatusChanged) SubjectSuffix() string {
+	return j.JobID
 }

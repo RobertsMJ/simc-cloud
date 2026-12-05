@@ -3,52 +3,23 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"time"
 
 	"github.com/RobertsMJ/simc-cloud/backend/job"
 	"github.com/RobertsMJ/simc-cloud/backend/models"
+	"github.com/RobertsMJ/simc-cloud/backend/platform/httpx"
 	"github.com/RobertsMJ/simc-cloud/backend/simc"
+	"github.com/RobertsMJ/simc-cloud/backend/transport/queue"
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/sse"
 )
 
 type JobService interface {
 	Create(ctx context.Context, id string, spec models.JobSpec) (job models.Job, created bool, err error)
 	FindByID(ctx context.Context, id string) (models.Job, error)
-}
-
-type JobHandler struct {
-	jobService JobService
-}
-
-var _ Handler = (*JobHandler)(nil)
-
-func NewJobHandler(jobService JobService) *JobHandler {
-	return &JobHandler{jobService: jobService}
-}
-
-func (h *JobHandler) RegisterHandler(api huma.API) {
-	replayed := &huma.Response{
-		Description: "The job already exists with this spec",
-		Content: map[string]*huma.MediaType{
-			"application/json": {Schema: api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[JobView](), true, "")},
-		},
-	}
-	huma.Register(api, huma.Operation{
-		OperationID:   "create-job",
-		Method:        http.MethodPut,
-		Path:          "/jobs/{id}",
-		DefaultStatus: http.StatusCreated,
-		Responses:     map[string]*huma.Response{"200": replayed},
-		Errors:        []int{http.StatusConflict, http.StatusUnprocessableEntity},
-	}, h.HandleCreateJob)
-	huma.Register(api, huma.Operation{
-		OperationID: "find-job-by-id",
-		Method:      http.MethodGet,
-		Path:        "/jobs/{id}",
-		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
-	}, h.HandleFindJobByID)
 }
 
 // JobView is separate from models.Job so the API doesn't change with the database schema.
@@ -87,6 +58,63 @@ func newJobView(j models.Job) JobView {
 		Error:             j.Error,
 		Gearsets:          gearsets,
 	}
+}
+
+type JobHandler struct {
+	log        *slog.Logger
+	jobService JobService
+	jobEvents  queue.Subscriber[models.JobStatusChanged]
+
+	draining *httpx.Draining
+}
+
+var _ Handler = (*JobHandler)(nil)
+
+func NewJobHandler(log *slog.Logger, jobService JobService, jobEvents queue.Subscriber[models.JobStatusChanged], draining *httpx.Draining) *JobHandler {
+	return &JobHandler{
+		log:        log,
+		jobService: jobService,
+		jobEvents:  jobEvents,
+		draining:   draining,
+	}
+}
+
+func (h *JobHandler) RegisterHandler(api huma.API) {
+	replayed := &huma.Response{
+		Description: "The job already exists with this spec",
+		Content: map[string]*huma.MediaType{
+			"application/json": {Schema: api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[JobView](), true, "")},
+		},
+	}
+	huma.Register(api, huma.Operation{
+		OperationID:   "create-job",
+		Method:        http.MethodPut,
+		Path:          "/jobs/{id}",
+		DefaultStatus: http.StatusCreated,
+		Responses:     map[string]*huma.Response{"200": replayed},
+		Errors:        []int{http.StatusConflict, http.StatusUnprocessableEntity},
+	}, h.HandleCreateJob)
+	huma.Register(api, huma.Operation{
+		OperationID: "find-job-by-id",
+		Method:      http.MethodGet,
+		Path:        "/jobs/{id}",
+		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, h.HandleFindJobByID)
+	sse.Register(
+		api,
+		huma.Operation{
+			OperationID: "job-status-events",
+			Method:      http.MethodGet,
+			Path:        "/jobs/{id}/status",
+			Summary:     "Stream a job's status changes",
+			Description: jobStatusEventsDescription,
+		},
+		map[string]any{
+			"message":   models.JobStatusChanged{},
+			"job_error": JobStatusErrorEvent{},
+		},
+		h.HandleJobStatusEvents,
+	)
 }
 
 type CreateJobRequest struct {
@@ -136,4 +164,101 @@ func jobError(err error) error {
 		return huma.Error422UnprocessableEntity(err.Error()) // carries the gearset count
 	}
 	return err
+}
+
+const jobStatusEventsDescription = `Streams status changes, starting with the current status. Events may repeat.
+
+Call close() after status "done" or "error", or a "job_error" with code "not_found". Otherwise let
+EventSource reconnect. Each connection starts from the current status.`
+
+type SubscribeJobStatusRequest struct {
+	ID string `path:"id" format:"uuid"`
+}
+type JobStatusErrorCode string
+
+const (
+	// JobStatusNotFound is permanent, so the client should stop reconnecting.
+	JobStatusNotFound JobStatusErrorCode = "not_found"
+	// JobStatusUnavailable is transient, so reconnecting may succeed.
+	JobStatusUnavailable JobStatusErrorCode = "unavailable"
+)
+
+// JobStatusErrorEvent carries a fixed code and message. Error details are logged under the
+// request ID, never sent, matching how errorResponses treats REST errors.
+type JobStatusErrorEvent struct {
+	JobID     string             `json:"job_id" format:"uuid"`
+	Code      JobStatusErrorCode `json:"code" enum:"not_found,unavailable"`
+	Message   string             `json:"message"`
+	RequestID string             `json:"request_id,omitempty"`
+}
+
+func (h *JobHandler) sendJobStatusError(ctx context.Context, send sse.Sender, jobID string, err error) {
+	evt := JobStatusErrorEvent{JobID: jobID, RequestID: requestID(ctx)}
+	if errors.Is(err, job.ErrNotFound) {
+		evt.Code, evt.Message = JobStatusNotFound, job.ErrNotFound.Error()
+	} else {
+		h.log.Error("job status events failed", "job_id", jobID, "request_id", evt.RequestID, "error", err)
+		evt.Code, evt.Message = JobStatusUnavailable, "job status is temporarily unavailable"
+	}
+	if err := send.Data(evt); err != nil {
+		h.log.Warn("failed to send job status error event", "error", err)
+	}
+}
+
+func (h *JobHandler) HandleJobStatusEvents(ctx context.Context, request *SubscribeJobStatusRequest, send sse.Sender) {
+	ctx, cancel := h.draining.WithContext(ctx)
+	defer cancel()
+
+	events, err := h.jobEvents.Subscribe(ctx, request.ID)
+	if err != nil {
+		h.sendJobStatusError(ctx, send, request.ID, err)
+		return
+	}
+
+	job, err := h.jobService.FindByID(ctx, request.ID)
+	if err != nil {
+		h.sendJobStatusError(ctx, send, request.ID, err)
+		return
+	}
+	if err := send.Data(models.JobStatusChanged{
+		JobID:  job.ID,
+		Status: job.Status,
+		Error:  job.Error,
+	}); err != nil {
+		// handle send error if needed
+		h.log.Warn("failed to send job status changed event", "error", err)
+		return
+	}
+
+	if job.Status.IsTerminal() {
+		return
+	}
+
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case evt, ok := <-events:
+			if !ok {
+				return
+			}
+			if err := send.Data(evt); err != nil {
+				h.log.Warn("failed to send job status changed event", "error", err)
+				return
+			}
+			if evt.Status.IsTerminal() {
+				return
+			}
+		case <-ctx.Done():
+			h.log.Info("context done, stopping job status events")
+			return
+		case <-ticker.C:
+			if err := send.Comment("ping"); err != nil {
+				h.log.Warn("failed to send ping", "error", err)
+				return
+			}
+		}
+	}
+
 }

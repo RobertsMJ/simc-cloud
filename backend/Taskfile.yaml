@@ -22,6 +22,9 @@ tasks:
     desc: Update the backend test snapshots
     cmds:
       - go test  ./simc -update
+  validate:
+    desc: Validate the backend codebase
+    deps: [format, lint, test, test:integration]
   build:
     desc: Build service image
     cmds:

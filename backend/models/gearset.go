@@ -3,8 +3,8 @@ package models
 import "github.com/RobertsMJ/simc-cloud/backend/simc"
 
 type GenerateGearsets struct {
-	JobID string
-	Spec  JobSpec
+	JobID string  `json:"job_id"`
+	Spec  JobSpec `json:"spec"`
 }
 
 // MessageID is per job because a job's gearsets only need generating once. The

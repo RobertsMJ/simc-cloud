@@ -39,6 +39,9 @@ data:
 {{- if .app.publisher }}
 {{- $env = merge $env (include "simc-chart.app.publisherData" . | fromYaml) -}}
 {{- end }}
+{{- if .app.subscriber }}
+{{- $env = merge $env (include "simc-chart.app.subscriberData" . | fromYaml) -}}
+{{- end }}
 {{- with $env -}}
 {{- toYaml . }}
 {{- end }}

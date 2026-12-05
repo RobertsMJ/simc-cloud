@@ -14,15 +14,15 @@ import (
 )
 
 type Publisher[T any] struct {
-	logger  *slog.Logger
+	log     *slog.Logger
 	js      jetstream.JetStream
 	cfg     *PublisherConfig
 	metrics publisherMetrics
 }
 
-func NewPublisher[T any](logger *slog.Logger, cfg *PublisherConfig, js jetstream.JetStream, metrics *Metrics) *Publisher[T] {
+func NewPublisher[T any](log *slog.Logger, cfg *PublisherConfig, js jetstream.JetStream, metrics *Metrics) *Publisher[T] {
 	return &Publisher[T]{
-		logger:  logger.With("stream", cfg.StreamName, "subject", cfg.Subject),
+		log:     log.With("stream", cfg.StreamName, "subject", cfg.Subject),
 		js:      js,
 		cfg:     cfg,
 		metrics: metrics.forPublisher(cfg),
@@ -39,7 +39,7 @@ func (p *Publisher[T]) Publish(ctx context.Context, msg T) error {
 func (p *Publisher[T]) publish(ctx context.Context, msg T) error {
 	data, err := json.Marshal(msg)
 	if err != nil {
-		p.logger.Error("failed to marshal message", "error", err)
+		p.log.Error("failed to marshal message", "error", err)
 		return errors.Join(queue.ErrFatal, fmt.Errorf("failed to marshal message: %w", err))
 	}
 
@@ -48,15 +48,24 @@ func (p *Publisher[T]) publish(ctx context.Context, msg T) error {
 		opts = append(opts, jetstream.WithMsgID(m.MessageID()))
 	}
 
-	ack, err := p.js.Publish(ctx, p.cfg.Subject, data, opts...)
+	subject := p.cfg.Subject
+	if m, ok := any(msg).(queue.SubjectSuffixed); ok {
+		suffix := m.SubjectSuffix()
+		if !isValidSubjectSuffix(suffix) {
+			return errors.Join(queue.ErrFatal, fmt.Errorf("invalid subject suffix: %s", suffix))
+		}
+		subject += "." + suffix
+	}
+
+	ack, err := p.js.Publish(ctx, subject, data, opts...)
 	if err != nil {
-		p.logger.Error("failed to publish message", "error", err)
+		p.log.Error("failed to publish message", "error", err)
 		if errors.Is(err, nats.ErrMaxPayload) {
 			return errors.Join(queue.ErrFatal, err)
 		}
 		return err
 	}
 
-	p.logger.Debug("message published", "sequence", ack.Sequence, "duplicate", ack.Duplicate)
+	p.log.Debug("message published", "sequence", ack.Sequence, "duplicate", ack.Duplicate)
 	return nil
 }

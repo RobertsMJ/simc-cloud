@@ -10,11 +10,13 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/RobertsMJ/simc-cloud/backend/api"
 	"github.com/RobertsMJ/simc-cloud/backend/job"
 	"github.com/RobertsMJ/simc-cloud/backend/models"
+	"github.com/RobertsMJ/simc-cloud/backend/platform/httpx"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/stretchr/testify/suite"
@@ -25,9 +27,10 @@ const jobID = "0b6f4a7e-3c1d-4f7a-9e2b-5d8c1a6f3e90"
 var createdAt = time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 type fakeJobService struct {
-	job     models.Job
-	created bool
-	err     error
+	job        models.Job
+	created    bool
+	err        error
+	beforeFind func()
 
 	calls   int
 	gotID   string
@@ -43,9 +46,37 @@ func (s *fakeJobService) Create(_ context.Context, id string, spec models.JobSpe
 }
 
 func (s *fakeJobService) FindByID(_ context.Context, id string) (models.Job, error) {
+	if s.beforeFind != nil {
+		s.beforeFind()
+	}
 	s.calls++
 	s.gotID = id
 	return s.job, s.err
+}
+
+// fakeJobSubscriber returns a channel preloaded with events, so a stream's whole lifetime runs
+// inside one synchronous request. The channel is closed after the events unless open is set.
+type fakeJobSubscriber struct {
+	events []models.JobStatusChanged
+	open   bool
+	err    error
+
+	gotKey string
+}
+
+func (s *fakeJobSubscriber) Subscribe(_ context.Context, key string) (<-chan models.JobStatusChanged, error) {
+	s.gotKey = key
+	if s.err != nil {
+		return nil, s.err
+	}
+	c := make(chan models.JobStatusChanged, len(s.events))
+	for _, evt := range s.events {
+		c <- evt
+	}
+	if !s.open {
+		close(c)
+	}
+	return c, nil
 }
 
 type JobHandlerTestSuite struct {
@@ -53,6 +84,7 @@ type JobHandlerTestSuite struct {
 
 	Api     humatest.TestAPI
 	svc     *fakeJobService
+	sub     *fakeJobSubscriber
 	reqBody []byte
 }
 
@@ -63,7 +95,8 @@ func TestJobHandlerTestSuite(t *testing.T) {
 func (s *JobHandlerTestSuite) SetupTest() {
 	_, s.Api = humatest.New(s.T(), api.HumaConfig(&api.Config{Name: "test", Version: "test"}, slog.Default()))
 	s.svc = &fakeJobService{}
-	api.NewJobHandler(s.svc).RegisterHandler(s.Api)
+	s.sub = &fakeJobSubscriber{}
+	api.NewJobHandler(slog.Default(), s.svc, s.sub, httpx.NewDraining()).RegisterHandler(s.Api)
 
 	var err error
 	s.reqBody, err = os.ReadFile("testdata/create-job-request.json")
@@ -82,6 +115,52 @@ func (s *JobHandlerTestSuite) getJob() *http.Response {
 
 func (s *JobHandlerTestSuite) decode(resp *http.Response, v any) {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(v))
+}
+
+func (s *JobHandlerTestSuite) streamJobStatus() string {
+	return s.Api.Get("/jobs/" + jobID + "/status").Body.String()
+}
+
+type sseEvent struct{ name, data string }
+
+// parseSSE splits a recorded stream into events, skipping comment-only blocks such as pings.
+func parseSSE(stream string) []sseEvent {
+	var events []sseEvent
+	for block := range strings.SplitSeq(strings.TrimSpace(stream), "\n\n") {
+		evt := sseEvent{name: "message"}
+		for line := range strings.SplitSeq(block, "\n") {
+			if name, ok := strings.CutPrefix(line, "event: "); ok {
+				evt.name = name
+			}
+			if data, ok := strings.CutPrefix(line, "data: "); ok {
+				evt.data = data
+			}
+		}
+		if evt.data != "" {
+			events = append(events, evt)
+		}
+	}
+	return events
+}
+
+func (s *JobHandlerTestSuite) statusMessages(stream string) []models.JobStatusChanged {
+	var got []models.JobStatusChanged
+	for _, evt := range parseSSE(stream) {
+		s.Require().Equal("message", evt.name, "unexpected event: %s", evt.data)
+		var msg models.JobStatusChanged
+		s.Require().NoError(json.Unmarshal([]byte(evt.data), &msg))
+		got = append(got, msg)
+	}
+	return got
+}
+
+func (s *JobHandlerTestSuite) jobErrorEvent(stream string) api.JobStatusErrorEvent {
+	events := parseSSE(stream)
+	s.Require().Len(events, 1, "stream: %q", stream)
+	s.Require().Equal("job_error", events[0].name)
+	var evt api.JobStatusErrorEvent
+	s.Require().NoError(json.Unmarshal([]byte(events[0].data), &evt))
+	return evt
 }
 
 func (s *JobHandlerTestSuite) TestCreateJob_New() {
@@ -238,6 +317,105 @@ func (s *JobHandlerTestSuite) TestUnexpectedServiceError() {
 			s.decode(resp, &body)
 			raw, _ := json.Marshal(body)
 			s.NotContains(string(raw), secret, "internal error details must not reach the client")
+		})
+	}
+}
+
+func (s *JobHandlerTestSuite) TestJobStatusEvents() {
+	simErr := "simc exited with status 1"
+	status := func(st models.Status) models.JobStatusChanged {
+		return models.JobStatusChanged{JobID: jobID, Status: st}
+	}
+	cases := map[string]struct {
+		snapshot models.Job
+		events   []models.JobStatusChanged
+		want     []models.JobStatusChanged
+	}{
+		"finished job sends only its final status": {
+			snapshot: models.Job{ID: jobID, Status: models.StatusError, Error: &simErr},
+			events:   []models.JobStatusChanged{status(models.StatusInProgress)},
+			want:     []models.JobStatusChanged{{JobID: jobID, Status: models.StatusError, Error: &simErr}},
+		},
+		"running job streams changes until a final status": {
+			snapshot: models.Job{ID: jobID, Status: models.StatusPending},
+			events:   []models.JobStatusChanged{status(models.StatusInProgress), status(models.StatusDone), status(models.StatusInProgress)},
+			want:     []models.JobStatusChanged{status(models.StatusPending), status(models.StatusInProgress), status(models.StatusDone)},
+		},
+		"stream ends when the subscription closes": {
+			snapshot: models.Job{ID: jobID, Status: models.StatusPending},
+			events:   []models.JobStatusChanged{status(models.StatusInProgress)},
+			want:     []models.JobStatusChanged{status(models.StatusPending), status(models.StatusInProgress)},
+		},
+	}
+	for name, tc := range cases {
+		s.Run(name, func() {
+			s.svc.job = tc.snapshot
+			s.sub.events = tc.events
+			s.svc.beforeFind = func() {
+				s.Equal(jobID, s.sub.gotKey, "must subscribe before reading the snapshot, or a change in between is lost")
+			}
+
+			s.Equal(tc.want, s.statusMessages(s.streamJobStatus()))
+		})
+	}
+}
+
+// Runs in a synctest bubble so an open stream can be observed without waiting: synctest.Wait
+// returns once the handler is blocked, and a handler that ignores draining leaves the bubble
+// deadlocked, which fails the test.
+func (s *JobHandlerTestSuite) TestJobStatusEvents_EndOnDraining() {
+	synctest.Test(s.T(), func(t *testing.T) {
+		_, testAPI := humatest.New(t, api.HumaConfig(&api.Config{Name: "test", Version: "test"}, slog.Default()))
+		draining := httpx.NewDraining()
+		svc := &fakeJobService{job: models.Job{ID: jobID, Status: models.StatusInProgress}}
+		api.NewJobHandler(slog.Default(), svc, &fakeJobSubscriber{open: true}, draining).RegisterHandler(testAPI)
+
+		ended := make(chan struct{})
+		go func() {
+			defer close(ended)
+			testAPI.Get("/jobs/" + jobID + "/status")
+		}()
+		synctest.Wait()
+
+		draining.Start()
+		synctest.Wait()
+
+		select {
+		case <-ended:
+		default:
+			t.Fatal("stream still open after draining started")
+		}
+	})
+}
+
+func (s *JobHandlerTestSuite) TestJobStatusErrors() {
+	const secret = "connection to 10.0.0.5 refused"
+	unavailable := api.JobStatusErrorEvent{
+		JobID:   jobID,
+		Code:    api.JobStatusUnavailable,
+		Message: "job status is temporarily unavailable",
+	}
+	cases := map[string]struct {
+		subErr  error
+		findErr error
+		want    api.JobStatusErrorEvent
+	}{
+		"subscribe fails": {subErr: errors.New(secret), want: unavailable},
+		"find fails":      {findErr: errors.New(secret), want: unavailable},
+		"not found": {
+			findErr: fmt.Errorf("find %s: %w", jobID, job.ErrNotFound),
+			want:    api.JobStatusErrorEvent{JobID: jobID, Code: api.JobStatusNotFound, Message: "job not found"},
+		},
+	}
+	for name, tc := range cases {
+		s.Run(name, func() {
+			s.sub.err = tc.subErr
+			s.svc.err = tc.findErr
+
+			stream := s.streamJobStatus()
+
+			s.Equal(tc.want, s.jobErrorEvent(stream))
+			s.NotContains(stream, secret, "internal error details must not reach the client")
 		})
 	}
 }

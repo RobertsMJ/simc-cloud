@@ -121,6 +121,10 @@ apps:
       streamName: simc-stream
       durableName: farseer
       filterSubject: simc.sims.updated
+    publisher:
+      job-status:
+        streamName: simc-stream
+        subject: &simc_jobs_status simc.jobs.status
   blacksmith:
     component: worker
     image:
@@ -151,3 +155,7 @@ apps:
       blacksmith:
         streamName: simc-stream
         subject: simc.jobs.created
+    subscriber:
+      job-status:
+        streamName: simc-stream
+        subject: *simc_jobs_status
