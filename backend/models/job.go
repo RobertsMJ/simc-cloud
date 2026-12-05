@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/RobertsMJ/simc-cloud/backend/simc"
@@ -51,4 +52,18 @@ type JobResult struct {
 	BaselineDPS       *float64
 	BaselineDPSStdErr *float64
 	Gearsets          []GearsetResult
+}
+
+type JobStatusChanged struct {
+	JobID  string  `json:"job_id"`
+	Status Status  `json:"status"`
+	Error  *string `json:"error,omitempty"`
+}
+
+func (j JobStatusChanged) MessageID() string {
+	return fmt.Sprintf("job-status/%s/%s", j.JobID, j.Status)
+}
+
+func (j JobStatusChanged) SubjectSuffix() string {
+	return j.JobID
 }

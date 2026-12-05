@@ -11,3 +11,8 @@ type Publisher[T any] interface {
 type Identifiable interface {
 	MessageID() string
 }
+
+// SubjectSuffixed provides a suffix for the subject used in publishing.
+type SubjectSuffixed interface {
+	SubjectSuffix() string
+}

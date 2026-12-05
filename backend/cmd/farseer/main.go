@@ -20,6 +20,7 @@ func BuildOptions() []fx.Option {
 			fx.Annotate(db.NewJobRepository, fx.As(new(status.Repo))),
 		),
 		natsx.NewConsumerModule[models.SimStatusChanged](status.NewService),
+		natsx.NewPublisherModule[models.JobStatusChanged]("job-status"),
 	}
 }
 
