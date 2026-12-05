@@ -53,6 +53,7 @@ func BuildOptions() []fx.Option {
 			),
 		),
 		natsx.NewPublisherModule[models.GenerateGearsets]("blacksmith"),
+		natsx.NewSubscriberModule[models.JobStatusChanged]("job-status"),
 		httpx.New("api"),
 	}
 }

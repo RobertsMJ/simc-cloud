@@ -15,6 +15,7 @@ import (
 	"github.com/RobertsMJ/simc-cloud/backend/api"
 	"github.com/RobertsMJ/simc-cloud/backend/job"
 	"github.com/RobertsMJ/simc-cloud/backend/models"
+	"github.com/RobertsMJ/simc-cloud/backend/platform/httpx"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/stretchr/testify/suite"
@@ -48,11 +49,25 @@ func (s *fakeJobService) FindByID(_ context.Context, id string) (models.Job, err
 	return s.job, s.err
 }
 
+type fakeJobSubscriber struct {
+	c   chan models.JobStatusChanged
+	err error
+}
+
+func (s *fakeJobSubscriber) Subscribe(_ context.Context, _ string) (<-chan models.JobStatusChanged, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	s.c = make(chan models.JobStatusChanged)
+	return s.c, nil
+}
+
 type JobHandlerTestSuite struct {
 	suite.Suite
 
 	Api     humatest.TestAPI
 	svc     *fakeJobService
+	sub     *fakeJobSubscriber
 	reqBody []byte
 }
 
@@ -63,7 +78,8 @@ func TestJobHandlerTestSuite(t *testing.T) {
 func (s *JobHandlerTestSuite) SetupTest() {
 	_, s.Api = humatest.New(s.T(), api.HumaConfig(&api.Config{Name: "test", Version: "test"}, slog.Default()))
 	s.svc = &fakeJobService{}
-	api.NewJobHandler(s.svc).RegisterHandler(s.Api)
+	s.sub = &fakeJobSubscriber{}
+	api.NewJobHandler(slog.Default(), s.svc, s.sub, httpx.NewDraining()).RegisterHandler(s.Api)
 
 	var err error
 	s.reqBody, err = os.ReadFile("testdata/create-job-request.json")
@@ -82,6 +98,20 @@ func (s *JobHandlerTestSuite) getJob() *http.Response {
 
 func (s *JobHandlerTestSuite) decode(resp *http.Response, v any) {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(v))
+}
+
+func (s *JobHandlerTestSuite) streamJobStatus() string {
+	return s.Api.Get("/jobs/" + jobID + "/status").Body.String()
+}
+
+// jobErrorEvent decodes the data of the stream's job_error event.
+func (s *JobHandlerTestSuite) jobErrorEvent(stream string) api.JobStatusErrorEvent {
+	_, after, found := strings.Cut(stream, "event: job_error\ndata: ")
+	s.Require().True(found, "stream has no job_error event: %q", stream)
+	data, _, _ := strings.Cut(after, "\n")
+	var evt api.JobStatusErrorEvent
+	s.Require().NoError(json.Unmarshal([]byte(data), &evt))
+	return evt
 }
 
 func (s *JobHandlerTestSuite) TestCreateJob_New() {
@@ -238,6 +268,38 @@ func (s *JobHandlerTestSuite) TestUnexpectedServiceError() {
 			s.decode(resp, &body)
 			raw, _ := json.Marshal(body)
 			s.NotContains(string(raw), secret, "internal error details must not reach the client")
+		})
+	}
+}
+
+func (s *JobHandlerTestSuite) TestJobStatusErrors() {
+	const secret = "connection to 10.0.0.5 refused"
+	unavailable := api.JobStatusErrorEvent{
+		JobID:   jobID,
+		Code:    api.JobStatusUnavailable,
+		Message: "job status is temporarily unavailable",
+	}
+	cases := map[string]struct {
+		subErr  error
+		findErr error
+		want    api.JobStatusErrorEvent
+	}{
+		"subscribe fails": {subErr: errors.New(secret), want: unavailable},
+		"find fails":      {findErr: errors.New(secret), want: unavailable},
+		"not found": {
+			findErr: fmt.Errorf("find %s: %w", jobID, job.ErrNotFound),
+			want:    api.JobStatusErrorEvent{JobID: jobID, Code: api.JobStatusNotFound, Message: "job not found"},
+		},
+	}
+	for name, tc := range cases {
+		s.Run(name, func() {
+			s.sub.err = tc.subErr
+			s.svc.err = tc.findErr
+
+			stream := s.streamJobStatus()
+
+			s.Equal(tc.want, s.jobErrorEvent(stream))
+			s.NotContains(stream, secret, "internal error details must not reach the client")
 		})
 	}
 }

@@ -25,7 +25,7 @@ func NewService(log *slog.Logger, repo Repo, statusPub queue.Publisher[models.Jo
 var _ queue.Handler[models.SimStatusChanged] = (*Service)(nil)
 
 func (s *Service) Handle(ctx context.Context, evt models.SimStatusChanged) error {
-	s.log.Info("handling sim status change", "event", evt)
+	s.log.Info("handling sim status change", "job_id", evt.JobID, "status", evt.Status)
 
 	var err error
 	switch evt.Status {
@@ -67,6 +67,7 @@ func (s *Service) Handle(ctx context.Context, evt models.SimStatusChanged) error
 		return s.statusPub.Publish(ctx, models.JobStatusChanged{
 			JobID:  evt.JobID,
 			Status: evt.Status,
+			Error:  evt.ErrorMessage,
 		})
 	}
 
