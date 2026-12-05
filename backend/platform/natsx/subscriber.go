@@ -6,10 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/RobertsMJ/simc-cloud/backend/transport/queue"
 	"github.com/nats-io/nats.go"
 )
+
+// subscribeFlushTimeout bounds the round trip that confirms a subscription. FlushWithContext
+// rejects a context without a deadline, and request contexts have none.
+const subscribeFlushTimeout = 1 * time.Second
 
 type endReason string
 
@@ -50,6 +55,15 @@ func (s *Subscriber[T]) Subscribe(ctx context.Context, key string) (<-chan T, er
 	if err != nil {
 		s.conn.RemoveStatusListener(connStatus)
 		return nil, fmt.Errorf("subscribe %s: %w", subject, err)
+	}
+	// Without the round trip, Subscribe can return before the server registers interest, and an
+	// event published in between is lost to a caller that reads a snapshot next.
+	flushCtx, cancel := context.WithTimeout(ctx, subscribeFlushTimeout)
+	defer cancel()
+	if err := s.conn.FlushWithContext(flushCtx); err != nil {
+		_ = sub.Unsubscribe()
+		s.conn.RemoveStatusListener(connStatus)
+		return nil, fmt.Errorf("confirm subscription %s: %w", subject, err)
 	}
 	s.log.Debug("subscriber listening", "subject", subject)
 	subStatus := sub.StatusChanged(nats.SubscriptionSlowConsumer, nats.SubscriptionClosed)
