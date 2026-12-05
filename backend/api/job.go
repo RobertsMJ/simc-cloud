@@ -106,7 +106,6 @@ func (h *JobHandler) RegisterHandler(api huma.API) {
 			OperationID: "job-status-events",
 			Method:      http.MethodGet,
 			Path:        "/jobs/{id}/status",
-			Summary:     "Stream a job's status changes",
 			Description: jobStatusEventsDescription,
 		},
 		map[string]any{
