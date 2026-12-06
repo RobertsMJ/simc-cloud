@@ -5,7 +5,7 @@ import (
 )
 
 type Config struct {
-	BinPath string `env:"SIM_BINARY_PATH" envDefault:"/app/simc"`
+	BinPath string `env:"SIM_BINARY_PATH" envDefault:"/usr/local/bin/simc"`
 	Threads int    `env:"-"`
 }
 

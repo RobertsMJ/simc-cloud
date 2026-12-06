@@ -6,7 +6,7 @@ It's a learning project for system design and distributed systems. The service t
 
 ## Instructions
 
-- Ground code in real API contracts: verify Go signatures with `go doc`, and SimC options against the simc version pinned in `backend/Dockerfile`, before using them.
+- Ground code in real API contracts: verify Go signatures with `go doc`, and SimC options against the simc version pinned by `SIMC_COMMIT` in `backend/docker-bake.hcl`, before using them.
 
 ## Pipeline
 
@@ -22,6 +22,7 @@ It's a learning project for system design and distributed systems. The service t
 - Streams and consumers are declared in `chart/values.yaml`; services bind to them and never create them. The id passed to `natsx.NewPublisherModule` must match its `publisher:` key in the chart.
 - Cluster infrastructure (NATS, KEDA, CloudNativePG, Flux, gateway, monitoring) is installed from the `homelab` repo, expected at `../homelab`. This repo only ships the app chart.
 - Persistence is Postgres on CloudNativePG: the workload is low-volume and per-job, and relies on transactions. `homelab` provisions the Postgres cluster, the database, and its owner credentials, since instances, storage, and replication are facts about the cluster. This repo owns everything inside the database: schema, migrations (run as the owner), and any app roles' grants.
+- The simc image is published only from `main`, by `task backend:simc:push`, with PGO, tagged by `SIMC_COMMIT` plus a hash of `simc.Dockerfile`; a published tag is never rebuilt. Builds that need a simc no published image provides (PRs that change simc, arm64, local) compile it without PGO, which makes it slower but doesn't change results.
 
 ## Roadmap
 

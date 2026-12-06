@@ -1,5 +1,12 @@
 version: "3"
 
+vars:
+  SIMC_RECIPE:
+    sh: shasum -a 256 simc.Dockerfile | cut -c1-12
+
+env:
+  SIMC_RECIPE: "{{.SIMC_RECIPE}}"
+
 tasks:
   lint:
     desc: Run golangci-lint on the backend codebase
@@ -28,8 +35,51 @@ tasks:
   build:
     desc: Build service image
     cmds:
-      - docker bake --file docker-bake.hcl
+      - task: bake
   push:
     desc: Push service image
     cmds:
-      - docker bake --file docker-bake.hcl --push
+      - task: bake
+        vars: { ARGS: --push }
+  bake:
+    internal: true
+    vars:
+      SIMC_PUBLISHED:
+        sh: "{{.TASK_EXE}} simc:published"
+    env:
+      # The published image is amd64-only, and a PR that changes simc has no published tag yet.
+      SIMC_BUILD_LOCAL: '{{.SIMC_BUILD_LOCAL | default (or (eq ARCH "arm64") (eq .SIMC_PUBLISHED "false"))}}'
+    cmds:
+      - SIMC_PGO="${SIMC_PGO:-false}" docker bake --file docker-bake.hcl {{.ARGS}}
+  simc:ref:
+    desc: Print the simc image reference
+    silent: true
+    set: [pipefail]
+    cmds:
+      - docker bake --progress=quiet --file docker-bake.hcl --print simc | jq -r '.target.simc.tags[0]'
+  simc:published:
+    desc: Print whether the simc image is published (true/false); fails on any other registry error
+    silent: true
+    cmds:
+      - |
+        ref=$({{.TASK_EXE}} simc:ref) || exit 1
+        if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
+          echo true
+          exit 0
+        fi
+        # Only a definite miss counts: treating a registry error as one would rebuild and overwrite a published tag.
+        case "$out" in
+          *"$ref: not found"*) echo false ;;
+          *) echo "$out" >&2; exit 1 ;;
+        esac
+  simc:push:
+    desc: Build and push the simc image, unless its tag is already published
+    cmds:
+      - |
+        published=$({{.TASK_EXE}} simc:published) || exit 1
+        if [ "$published" = true ]; then
+          echo "simc image already published"
+          exit 0
+        fi
+        # Pinned to amd64, whatever the host: the tag is shared, and a published tag is never rebuilt.
+        docker bake --file docker-bake.hcl --push --set simc.platform=linux/amd64 simc

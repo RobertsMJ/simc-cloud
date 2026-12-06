@@ -42,6 +42,9 @@ jobs:
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true'
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/backend.yaml
 
   chart:
@@ -99,6 +102,10 @@ jobs:
         run: |
           echo "image=main-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "chart=$(awk '/^version:/ {print $2}' chart/Chart.yaml)-main.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # A no-op unless SIMC_COMMIT or simc.Dockerfile changed; then it takes a long time.
+      - name: Publish simc image
+        run: task backend:simc:push
 
       - name: Publish images
         run: REGISTRY=ghcr.io/robertsmj/simc TAG="${{ steps.version.outputs.image }}" task backend:push
