@@ -39,34 +39,8 @@ jobs:
             ci:
               - ".github/workflows/**"
 
-  # Publishes the simc image the app images are built from. Its tag is content-addressed, so
-  # this is a no-op unless SIMC_COMMIT or simc.Dockerfile changed; then it takes ~30 minutes.
-  simc:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Log in to the Container registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Install Task
-        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
-
-      - name: Publish simc image
-        run: task backend:simc:push
-
   backend:
-    needs: [changes, simc]
+    needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true'
     permissions:
       contents: read
@@ -81,7 +55,7 @@ jobs:
   # The only required status check. always() makes it report even when a
   # dependency fails; a skipped required check would count as passing.
   ci-ok:
-    needs: [changes, simc, backend, chart]
+    needs: [changes, backend, chart]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -128,6 +102,11 @@ jobs:
         run: |
           echo "image=main-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "chart=$(awk '/^version:/ {print $2}' chart/Chart.yaml)-main.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # A no-op unless SIMC_COMMIT or simc.Dockerfile changed; then it takes ~30 minutes.
+      # Only main publishes: PRs that change simc build it from source instead.
+      - name: Publish simc image
+        run: task backend:simc:push
 
       - name: Publish images
         run: REGISTRY=ghcr.io/robertsmj/simc TAG="${{ steps.version.outputs.image }}" task backend:push
