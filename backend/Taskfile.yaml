@@ -44,11 +44,16 @@ tasks:
   bake:
     internal: true
     vars:
-      SIMC_PUBLISHED:
-        sh: "{{.TASK_EXE}} simc:published"
-    env:
       # The published image is amd64-only, and a PR that changes simc has no published tag yet.
-      SIMC_BUILD_LOCAL: '{{.SIMC_BUILD_LOCAL | default (or (eq ARCH "arm64") (eq .SIMC_PUBLISHED "false"))}}'
+      # The registry is asked only when nothing else decides, so builds that don't need the answer don't depend on GHCR.
+      SIMC_BUILD_LOCAL:
+        sh: |
+          if [ -n "$SIMC_BUILD_LOCAL" ]; then echo "$SIMC_BUILD_LOCAL"; exit 0; fi
+          if [ "{{ARCH}}" = arm64 ]; then echo true; exit 0; fi
+          published=$({{.TASK_EXE}} simc:published) || exit 1
+          if [ "$published" = true ]; then echo false; else echo true; fi
+    env:
+      SIMC_BUILD_LOCAL: "{{.SIMC_BUILD_LOCAL}}"
     cmds:
       - SIMC_PGO="${SIMC_PGO:-false}" docker bake --file docker-bake.hcl {{.ARGS}}
   simc:ref:
