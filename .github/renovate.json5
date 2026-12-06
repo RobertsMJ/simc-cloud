@@ -2,6 +2,21 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended", "helpers:pinGitHubActionDigests"],
   postUpdateOptions: ["gomodTidy"],
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^backend/docker-bake\\.hcl$/"],
+      matchStringsStrategy: "combination",
+      // Order matters: Renovate rewrites the last match, so SIMC_COMMIT must come after SIMC_BRANCH.
+      matchStrings: [
+        'variable "SIMC_BRANCH" \\{ default = "(?<currentValue>[^"]+)" \\}',
+        'variable "SIMC_COMMIT" \\{ default = "(?<currentDigest>[0-9a-f]{40})" \\}',
+      ],
+      depNameTemplate: "simc",
+      packageNameTemplate: "https://github.com/simulationcraft/simc",
+      datasourceTemplate: "git-refs",
+    },
+  ],
   packageRules: [
     {
       matchFileNames: [
@@ -11,6 +26,13 @@
       ],
       matchUpdateTypes: ["minor", "patch", "digest"],
       automerge: true,
+    },
+    // A simc bump changes sim results and costs a full simc build in CI which is SLOOOW
+    // Friday 00:00-03:59 UTC follows the Tuesday-Thursday burst of live game-data updates after a patch.
+    {
+      matchDepNames: ["simc"],
+      schedule: ["* 0-3 * * 5"],
+      automerge: false,
     },
   ],
 }
