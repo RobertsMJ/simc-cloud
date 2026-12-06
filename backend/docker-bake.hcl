@@ -1,7 +1,7 @@
 variable "REGISTRY" { default = "registry.localhost:5000/simc" }
 variable "TAG" { default = "dev" }
 
-variable "SIMC_COMMIT" { default = "73a372b76188c703e48729caded3258cdc5b726b" }
+variable "SIMC_COMMIT" { default = "98b7c5e0d0598af4299c36b9dca1d89b25095914" }
 # The simc branch SIMC_COMMIT is taken from; simc reports it in its JSON output.
 variable "SIMC_BRANCH" { default = "midnight" }
 variable "SIMC_IMAGE" { default = "ghcr.io/robertsmj/simc/simc" }
