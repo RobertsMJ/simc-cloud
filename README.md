@@ -37,7 +37,7 @@ Prerequisites:
 
 ### macOS (Colima)
 
-The published simc image is amd64-only, so on Apple Silicon `task backend:build` compiles simc from source for arm64 (`backend/simc.Dockerfile`, selected by `SIMC_BUILD_LOCAL`). Local builds skip PGO (only published images use it), so it's one full compile after each simc bump; later builds reuse the cache. Builds and pushes run inside the Colima VM, not on the Mac, which needs this in `~/.colima/default/colima.yaml`, followed by `colima stop && colima start`:
+The published simc image is amd64-only, so on Apple Silicon `task backend:build` compiles simc from source for arm64: slow after each simc bump, cached after that. Builds and pushes run inside the Colima VM, not on the Mac, which needs this in `~/.colima/default/colima.yaml`, followed by `colima stop && colima start`:
 
 ```yaml
 cpu: 4

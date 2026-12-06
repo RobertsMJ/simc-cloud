@@ -1,6 +1,5 @@
 #!/bin/sh
-set -e
+# Runs the simc from the last `task backend:build`.
 tmp="${TMPDIR:-/tmp}"
-image=$(task --silent --dir "$(dirname "$0")/../../.." simc:ref)
-exec docker run --rm --init --platform linux/amd64 --user "$(id -u):$(id -g)" -v "$tmp:$tmp" \
-  "$image" "$@"
+exec docker run --rm --init --entrypoint simc --user "$(id -u):$(id -g)" -v "$tmp:$tmp" \
+  registry.localhost:5000/simc/target-dummy:dev "$@"

@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1
 
 # Mirrors simc's own Dockerfile, including its PGO training run, which makes sims about 15% faster.
-# SIMC_PGO=false skips PGO for faster local and PR builds: results are identical, only slower to produce.
+# SIMC_PGO=false skips it: results are identical; the binary is just slower.
 FROM alpine:3.25 AS build
 ARG SIMC_COMMIT
 ARG SIMC_BRANCH
 ARG SIMC_PGO=true
-RUN apk --no-cache add clang-dev compiler-rt curl-dev g++ llvm make
+# Only simc's armory and Wowhead imports use the network, and nothing here uses them. Without networking simc doesn't
+# link libcurl, so the sim runner has no HTTP client a job document could make it use.
+ENV SC_NO_NETWORKING=1
+RUN apk --no-cache add clang-dev compiler-rt g++ llvm make
 ADD --unpack=true https://github.com/simulationcraft/simc/archive/${SIMC_COMMIT}.tar.gz /src
 WORKDIR /src/simc-${SIMC_COMMIT}
 # The archive has no .git, so the Makefile can't stamp the revision and branch that simc reports in its JSON output.
@@ -35,7 +38,7 @@ Built unmodified by simc.Dockerfile in this directory, with build argument SIMC_
 EOF
 
 FROM alpine:3.25
-RUN apk --no-cache add libcurl libgcc libstdc++
+RUN apk --no-cache add libgcc libstdc++
 COPY --from=build /simc /usr/local/bin/simc
 COPY --from=build /licenses /usr/share/licenses/simc
 ENTRYPOINT ["simc"]

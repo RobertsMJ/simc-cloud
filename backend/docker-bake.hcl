@@ -6,10 +6,11 @@ variable "SIMC_COMMIT" { default = "73a372b76188c703e48729caded3258cdc5b726b" }
 variable "SIMC_BRANCH" { default = "midnight" }
 variable "SIMC_IMAGE" { default = "ghcr.io/robertsmj/simc/simc" }
 variable "SIMC_BUILD_LOCAL" { default = false }
-# Published images use PGO; a non-PGO build is tagged -nopgo so it can never shadow a published tag.
+# A non-PGO build is tagged -nopgo so it can never shadow a published tag.
 variable "SIMC_PGO" { default = true }
 
 # Hash of simc.Dockerfile, so a recipe change publishes a new tag. Bake can't read files, so Task supplies it.
+# "unset" rather than a validation block: editors that evaluate bake files would show a permanent error.
 variable "SIMC_RECIPE" { default = "unset" }
 
 variable "SIMC_TAG" { default = "${SIMC_COMMIT}-${SIMC_RECIPE}" }
@@ -19,8 +20,8 @@ group "default" {
 }
 
 target "app" {
-  name     = "${SERVICE}"
-  matrix   = { SERVICE = ["api", "farseer", "target-dummy", "blacksmith", "migrate"] }
+  name   = "${SERVICE}"
+  matrix = { SERVICE = ["api", "farseer", "target-dummy", "blacksmith", "migrate"] }
   args   = { SERVICE = "${SERVICE}" }
   target = "prod"
   tags   = ["${REGISTRY}/${SERVICE}:${TAG}"]

@@ -20,17 +20,14 @@ tasks:
       - go install github.com/go-delve/delve/cmd/dlv@latest
 
   run-simc:
-    desc: "Run simc directly via Docker, writes JSON to profiles/results/result.json. Usage: task run-simc -- profiles/sample.simc"
-    vars:
-      SIMC_REF:
-        sh: "{{.TASK_EXE}} --silent backend:simc:ref"
+    desc: "Run the simc from the last backend:build, writes JSON to profiles/results/result.json. Usage: task run-simc -- profiles/sample.simc"
     cmds:
       - |
         mkdir -p profiles/results
-        docker run --rm --platform linux/amd64 \
+        docker run --rm --entrypoint simc \
           -v "$(realpath {{.CLI_ARGS}}):/input.simc:ro" \
           -v "$(realpath profiles/results):/output" \
-          {{.SIMC_REF}} \
+          registry.localhost:5000/simc/target-dummy:dev \
           /input.simc json2=/output/result.json html=/dev/null
 
   deploy:

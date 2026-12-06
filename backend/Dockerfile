@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 \
     -o main ./cmd/${SERVICE}/
 
 
-# simc is a named context supplied by docker-bake.hcl: the simc image, with its runtime libraries and licenses.
+# simc is a named context supplied by docker-bake.hcl.
 FROM simc AS prod-simc
 
 WORKDIR /app
