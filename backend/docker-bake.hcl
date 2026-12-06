@@ -6,6 +6,8 @@ variable "SIMC_COMMIT" { default = "73a372b76188c703e48729caded3258cdc5b726b" }
 variable "SIMC_BRANCH" { default = "midnight" }
 variable "SIMC_IMAGE" { default = "ghcr.io/robertsmj/simc/simc" }
 variable "SIMC_BUILD_LOCAL" { default = false }
+# Published images use PGO; a non-PGO build is tagged -nopgo so it can never shadow a published tag.
+variable "SIMC_PGO" { default = true }
 
 # Hash of simc.Dockerfile, so a recipe change publishes a new tag. Bake can't read files, so Task supplies it.
 variable "SIMC_RECIPE" { default = "unset" }
@@ -38,8 +40,8 @@ target "target-dummy" {
 
 target "simc" {
   dockerfile = "simc.Dockerfile"
-  args       = { SIMC_COMMIT = SIMC_COMMIT, SIMC_BRANCH = SIMC_BRANCH }
-  tags       = ["${SIMC_IMAGE}:${SIMC_TAG}"]
+  args       = { SIMC_COMMIT = SIMC_COMMIT, SIMC_BRANCH = SIMC_BRANCH, SIMC_PGO = SIMC_PGO }
+  tags       = ["${SIMC_IMAGE}:${SIMC_TAG}${SIMC_PGO ? "" : "-nopgo"}"]
   labels = {
     "org.opencontainers.image.source"   = "https://github.com/RobertsMJ/simc-cloud"
     "org.opencontainers.image.licenses" = "GPL-3.0-only"

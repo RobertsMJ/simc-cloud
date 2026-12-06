@@ -51,7 +51,8 @@ tasks:
       # and only main publishes, so a PR that changes simc has no published tag yet.
       SIMC_BUILD_LOCAL: '{{.SIMC_BUILD_LOCAL | default (or (eq ARCH "arm64") (eq .SIMC_PUBLISHED "false"))}}'
     cmds:
-      - docker bake --file docker-bake.hcl {{.ARGS}}
+      # Only simc:push publishes, so local and PR builds of simc skip PGO.
+      - SIMC_PGO="${SIMC_PGO:-false}" docker bake --file docker-bake.hcl {{.ARGS}}
   simc:ref:
     desc: Print the simc image reference
     silent: true

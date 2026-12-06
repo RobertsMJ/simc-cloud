@@ -1,19 +1,25 @@
 # syntax=docker/dockerfile:1
 
 # Mirrors simc's own Dockerfile, including its PGO training run, which makes sims about 15% faster.
+# SIMC_PGO=false skips PGO for faster local and PR builds: results are identical, only slower to produce.
 FROM alpine:3.25 AS build
 ARG SIMC_COMMIT
 ARG SIMC_BRANCH
+ARG SIMC_PGO=true
 RUN apk --no-cache add clang-dev compiler-rt curl-dev g++ llvm make
 ADD --unpack=true https://github.com/simulationcraft/simc/archive/${SIMC_COMMIT}.tar.gz /src
 WORKDIR /src/simc-${SIMC_COMMIT}
 # The archive has no .git, so the Makefile can't stamp the revision and branch that simc reports in its JSON output.
 RUN opts="-Os -mtune=generic -DSC_GIT_REV=\\\"$(echo "$SIMC_COMMIT" | cut -c1-7)\\\" -DSC_GIT_BRANCH=\\\"${SIMC_BRANCH}\\\"" && \
-    make -C engine release CXX=clang++ -j "$(nproc)" LTO_THIN=1 LLVM_PGO_GENERATE=1 OPTS+="$opts" && \
-    LLVM_PROFILE_FILE="code-%p.profraw" ./engine/simc profiles/CI.simc single_actor_batch=1 iterations=100 output=/dev/null && \
-    llvm-profdata merge -output=engine/code.profdata code-*.profraw && \
-    make -C engine clean && \
-    make -C engine release CXX=clang++ -j "$(nproc)" LTO_THIN=1 LLVM_PGO_USE=./code.profdata OPTS+="$opts" && \
+    if [ "$SIMC_PGO" = true ]; then \
+      make -C engine release CXX=clang++ -j "$(nproc)" LTO_THIN=1 LLVM_PGO_GENERATE=1 OPTS+="$opts" && \
+      LLVM_PROFILE_FILE="code-%p.profraw" ./engine/simc profiles/CI.simc single_actor_batch=1 iterations=100 output=/dev/null && \
+      llvm-profdata merge -output=engine/code.profdata code-*.profraw && \
+      make -C engine clean && \
+      make -C engine release CXX=clang++ -j "$(nproc)" LTO_THIN=1 LLVM_PGO_USE=./code.profdata OPTS+="$opts"; \
+    else \
+      make -C engine release CXX=clang++ -j "$(nproc)" LTO_THIN=1 OPTS+="$opts"; \
+    fi && \
     cp engine/simc /simc
 
 # simc is GPL-3.0: conveying the binary requires its license, third-party notices, and directions to the
