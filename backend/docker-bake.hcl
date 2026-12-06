@@ -1,22 +1,47 @@
 variable "REGISTRY" { default = "registry.localhost:5000/simc" }
 variable "TAG" { default = "dev" }
 
+variable "SIMC_COMMIT" { default = "73a372b76188c703e48729caded3258cdc5b726b" }
+# The simc branch SIMC_COMMIT is taken from; simc reports it in its JSON output.
+variable "SIMC_BRANCH" { default = "midnight" }
+variable "SIMC_IMAGE" { default = "ghcr.io/robertsmj/simc/simc" }
+variable "SIMC_BUILD_LOCAL" { default = false }
+
+# Hash of simc.Dockerfile, so a recipe change publishes a new tag. Bake can't read files, so Task supplies it.
+variable "SIMC_RECIPE" { default = "unset" }
+
+variable "SIMC_TAG" { default = "${SIMC_COMMIT}-${SIMC_RECIPE}" }
+
 group "default" {
   targets = ["app"]
 }
 
 target "app" {
-  name = "${SERVICE}"
-  matrix = { SERVICE = ["api", "farseer", "target-dummy", "blacksmith", "migrate"] }
-  args = { SERVICE = "${SERVICE}" }
+  name     = "${SERVICE}"
+  matrix   = { SERVICE = ["api", "farseer", "target-dummy", "blacksmith", "migrate"] }
+  args   = { SERVICE = "${SERVICE}" }
   target = "prod"
-  tags = ["${REGISTRY}/${SERVICE}:${TAG}"]
+  tags   = ["${REGISTRY}/${SERVICE}:${TAG}"]
   labels = {
     "org.opencontainers.image.source" = "https://github.com/RobertsMJ/simc-cloud"
   }
-
 }
 
 target "target-dummy" {
-  target = "prod-simc"
+  target   = "prod-simc"
+  contexts = { simc = SIMC_BUILD_LOCAL ? "target:simc" : "docker-image://${SIMC_IMAGE}:${SIMC_TAG}" }
+  # Built FROM the simc image, so it would otherwise inherit simc's GPL-only label.
+  labels = {
+    "org.opencontainers.image.licenses" = "MIT AND GPL-3.0-only"
+  }
+}
+
+target "simc" {
+  dockerfile = "simc.Dockerfile"
+  args       = { SIMC_COMMIT = SIMC_COMMIT, SIMC_BRANCH = SIMC_BRANCH }
+  tags       = ["${SIMC_IMAGE}:${SIMC_TAG}"]
+  labels = {
+    "org.opencontainers.image.source"   = "https://github.com/RobertsMJ/simc-cloud"
+    "org.opencontainers.image.licenses" = "GPL-3.0-only"
+  }
 }

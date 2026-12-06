@@ -21,13 +21,16 @@ tasks:
 
   run-simc:
     desc: "Run simc directly via Docker, writes JSON to profiles/results/result.json. Usage: task run-simc -- profiles/sample.simc"
+    vars:
+      SIMC_REF:
+        sh: "{{.TASK_EXE}} --silent backend:simc:ref"
     cmds:
       - |
         mkdir -p profiles/results
-        docker run --rm \
+        docker run --rm --platform linux/amd64 \
           -v "$(realpath {{.CLI_ARGS}}):/input.simc:ro" \
           -v "$(realpath profiles/results):/output" \
-          simulationcraftorg/simc:1215-2026-10-23-73a372b \
+          {{.SIMC_REF}} \
           /input.simc json2=/output/result.json html=/dev/null
 
   deploy:

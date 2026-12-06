@@ -6,7 +6,7 @@ It's a learning project for system design and distributed systems. The service t
 
 ## Instructions
 
-- Ground code in real API contracts: verify Go signatures with `go doc`, and SimC options against the simc version pinned in `backend/Dockerfile`, before using them.
+- Ground code in real API contracts: verify Go signatures with `go doc`, and SimC options against the simc version pinned by `SIMC_COMMIT` in `backend/docker-bake.hcl`, before using them.
 
 ## Pipeline
 

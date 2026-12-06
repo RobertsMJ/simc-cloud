@@ -1,5 +1,14 @@
 version: "3"
 
+vars:
+  SIMC_RECIPE:
+    sh: shasum -a 256 simc.Dockerfile | cut -c1-12
+
+# Bake reads these; the published simc image is amd64-only, so arm64 builds it locally.
+env:
+  SIMC_RECIPE: "{{.SIMC_RECIPE}}"
+  SIMC_BUILD_LOCAL: '{{.SIMC_BUILD_LOCAL | default (eq ARCH "arm64")}}'
+
 tasks:
   lint:
     desc: Run golangci-lint on the backend codebase
@@ -33,3 +42,25 @@ tasks:
     desc: Push service image
     cmds:
       - docker bake --file docker-bake.hcl --push
+  simc:ref:
+    desc: Print the simc image reference
+    silent: true
+    set: [pipefail]
+    cmds:
+      - docker bake --progress=quiet --file docker-bake.hcl --print simc | jq -r '.target.simc.tags[0]'
+  simc:push:
+    desc: Build and push the simc image, unless its tag is already published
+    cmds:
+      - |
+        ref=$({{.TASK_EXE}} simc:ref)
+        if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
+          echo "$ref is already published"
+          exit 0
+        fi
+        # Build only on a definite miss: rebuilding on a registry error would overwrite a published tag.
+        case "$out" in
+          *"$ref: not found"*) ;;
+          *) echo "$out" >&2; exit 1 ;;
+        esac
+        # Pinned to amd64, whatever the host: the tag is shared, and CI skips any tag that exists.
+        docker bake --file docker-bake.hcl --push --set simc.platform=linux/amd64 simc
