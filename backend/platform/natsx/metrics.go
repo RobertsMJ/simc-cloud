@@ -62,7 +62,7 @@ func (m *Metrics) forConsumer(cfg *ConsumerConfig) consumerMetrics {
 	for _, o := range []unhandledReason{UnhandledMalformed, UnhandledDraining} {
 		c.unhandled.WithLabelValues(string(o))
 	}
-	for _, o := range []errorOp{ErrorOpAck, ErrorOpHeartbeat, ErrorOpConsume} {
+	for _, o := range []errorOp{ErrorOpAck, ErrorOpHeartbeat, ErrorOpConsume, ErrorOpPanic} {
 		c.errors.WithLabelValues(string(o))
 	}
 
@@ -116,4 +116,5 @@ const (
 	ErrorOpAck       errorOp = "ack"
 	ErrorOpHeartbeat errorOp = "heartbeat"
 	ErrorOpConsume   errorOp = "consume"
+	ErrorOpPanic     errorOp = "panic"
 )

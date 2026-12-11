@@ -101,6 +101,16 @@ func (c *Consumer[T]) Stop(ctx context.Context) error {
 
 func (c *Consumer[T]) onMsg(ctx context.Context, msg jetstream.Msg) {
 
+	defer func() {
+		if r := recover(); r != nil {
+			c.logger.Error("panic while handling message", "error", r)
+			c.metrics.errors.WithLabelValues(string(ErrorOpPanic)).Inc()
+			if err := msg.TermWithReason(fmt.Sprintf("%v", r)); err != nil {
+				c.logger.Error("failed to negatively acknowledge message", "error", err)
+			}
+		}
+	}()
+
 	// nak any pending messages while shutdown in progress
 	if c.draining.Load() {
 		if err := msg.Nak(); err != nil {
