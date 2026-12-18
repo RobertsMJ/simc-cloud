@@ -55,3 +55,12 @@ Local deployment
 - `task cluster:create`
 - `task backend:push`
 - `task deploy`
+
+## License
+
+This repository's own code is MIT-licensed; see [LICENSE](LICENSE). Two parts are GPL-3.0, from [SimulationCraft](https://github.com/simulationcraft/simc):
+
+- Everything in `backend/gamedata/data/`, vendored unmodified from simc, and every `*_gen.go` file under `backend/gamedata/`, generated from it. See [backend/gamedata/NOTICE](backend/gamedata/NOTICE).
+- The simc binary in the `simc` and `target-dummy` images, built by `backend/simc.Dockerfile`.
+
+A service binary that links `backend/gamedata`, or a package under it, is a combined work conveyed under the GPLv3; its image carries the license and a pointer to its corresponding source in `/usr/share/licenses/simc-cloud`.

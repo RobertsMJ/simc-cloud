@@ -4,3 +4,5 @@
 !go.sum
 !**/*.go
 !**/*.sql
+!gamedata/COPYING
+!gamedata/NOTICE

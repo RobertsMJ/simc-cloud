@@ -307,29 +307,6 @@
           12838
         ],
         "content_tuning": 6015
-      },
-      {
-        "slot": "trinket",
-        "name": "Spirit-Rending Poison (295)",
-        "id": 274497,
-        "bonus_id": [
-          12834,
-          6652
-        ],
-        "content_tuning": 6015
-      },
-      {
-        "slot": "chest",
-        "name": "War Trial Vestments (298)",
-        "id": 251159,
-        "bonus_id": [
-          12835,
-          13440,
-          6652,
-          13662,
-          12699
-        ],
-        "content_tuning": 1279
       }
     ],
     "talents": [],
