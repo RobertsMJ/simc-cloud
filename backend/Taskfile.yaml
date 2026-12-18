@@ -88,3 +88,16 @@ tasks:
         fi
         # Pinned to amd64, whatever the host: the tag is shared, and a published tag is never rebuilt.
         docker bake --file docker-bake.hcl --push --set simc.platform=linux/amd64 simc
+  simc:version:
+    desc: Print the simc image version
+    cmd: docker buildx bake --print simc | jq -r .target.simc.args.SIMC_COMMIT
+    silent: true
+  simc:gen-gamedata:
+    desc: Get the simc gamedata for the current simc image version
+    vars:
+      SIMC_VERSION:
+        sh: |
+          {{.TASK_EXE}} simc:version || exit 1
+    cmds:
+      - curl -L --output-dir ./gamedata/data -O "https://raw.githubusercontent.com/simulationcraft/simc/{{ .SIMC_VERSION }}/engine/dbc/generated/item_data.inc"
+      - SIMC_VERSION="{{ .SIMC_VERSION }}" go generate ./gamedata

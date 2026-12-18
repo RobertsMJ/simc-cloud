@@ -45,6 +45,14 @@
             "program": "${workspaceFolder}/backend/cmd/migrate",
             "envFile": "${workspaceFolder}/backend/cmd/migrate/.env",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug itemdata",
+            "type": "go",
+            "request": "launch",
+            "mode": "auto",
+            "program": "${workspaceFolder}/backend/itemdata/internal/gen.go",
+            "console": "integratedTerminal"
         }
     ]
 }

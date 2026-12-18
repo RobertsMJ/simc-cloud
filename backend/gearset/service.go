@@ -92,6 +92,8 @@ func (s *Service) CountGearsets(baseline simc.Loadout, options models.Candidates
 }
 
 // GenerateGearsets does not include the baseline loadout in the returned gearsets
+// TODO: Treat weapons as one choice (main-hand, off-hand) where off-hand is optional. From input, build the valid pairs
+// and then treat each valid pair as a single choice in the gearset generation
 func (s *Service) GenerateGearsets(baseline simc.Loadout, options models.Candidates) []simc.Loadout {
 	bySlot := map[simc.SlotGroup][]slotCandidate{}
 	// add candidates
