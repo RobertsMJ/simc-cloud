@@ -1,6 +1,6 @@
-# Kestm - Windwalker - 2026-11-21 15:33 - US/Illidan
-# SimC Addon 12.1.0-03
-# WoW 12.1.5.70961, TOC 120105
+# Kestm - Windwalker - 2026-12-06 10:23 - US/Illidan
+# SimC Addon 12.1.5-05
+# WoW 12.1.7.71319, TOC 120107
 # Requires SimulationCraft 1000-01 or newer
 
 monk="Kestm"
@@ -20,7 +20,7 @@ talents=C0QAQnG51S19isUJoJoTeJ/IKPzYAMGbzMz2MAAAAAAAAAAAALDzEmxywAmxwMzMDz2wMMLz
 # Saved Loadout: m+
 # talents=C0QAQnG51S19isUJoJoTeJ/IKPzYAMGbzMz2MAAAAAAAAAAAALDzAzYZYAzYYmZmhZbYGmlZAAsYmtZmxMzMDAgNAYWmFzMzsAgBmZAgFGwAG
 
-omnium_talents=136814:1/136815:1/136817:1/136819:1/136822:1
+omnium_talents=136815:1/136817:1/136819:1/136825:1/141201:1
 
 # Temple Delver's Mystic Helm (321)
 head=,id=271438,enchant_id=8017,bonus_id=6652/13696/13662/13334/10844/12846,content_tuning=7363,crafted_stats=40/49
@@ -58,35 +58,35 @@ main_hand=,id=245771,enchant_id=8039,bonus_id=12214/13667/12497/13751/14004/1377
 # Fearsome Visage of Ra-den's Chosen (289)
 # head=,id=250015,enchant_id=7961,gem_id=240890,bonus_id=40/13534/13440/13338/13575/12806
 #
-# Masterwork Sin'dorei Amulet (285)
-# neck=,id=240950,gem_id=240890,bonus_id=12214/13667/12497/12066/8790/13622,content_tuning=3615,crafted_stats=40/32,crafting_quality=5
-#
 # Serpentine Talisman (295)
 # neck=,id=272229,gem_id=240900,bonus_id=12834/6652/13668,content_tuning=6015
+#
+# Masterwork Sin'dorei Amulet (285)
+# neck=,id=240950,gem_id=240890,bonus_id=12214/13667/12497/12066/8790/13622,content_tuning=3615,crafted_stats=40/32,crafting_quality=5
 #
 # Steelbark Cloak (279)
 # back=,id=259360,bonus_id=12825/41/13662,content_tuning=4240
 #
+# Preyhunter's Sleek Jerkin (292)
+# chest=,id=275516,bonus_id=12833/6652/13662,content_tuning=5236
+#
 # War Trial Vestments (298)
 # chest=,id=251159,bonus_id=12835/13440/6652/13662/12699,content_tuning=1279
-#
-# Venom-Cursed Lynx's Harness (292)
-# chest=,id=277787,bonus_id=12833/6652/13662
 #
 # Battle Gi of the Monkey King (311)
 # chest=,id=271522,bonus_id=12843/13334/13690/6652/13698,content_tuning=1040
 #
-# Preyhunter's Sleek Jerkin (292)
-# chest=,id=275516,bonus_id=12833/6652/13662,content_tuning=5236
+# Venom-Cursed Lynx's Harness (292)
+# chest=,id=277787,bonus_id=12833/6652/13662
 #
-# Miststalker's Wristbands (295)
-# wrist=,id=272246,bonus_id=12834/6652/13695/13662,content_tuning=6015
+# Fury-fletched Armlets (295)
+# wrist=,id=251135,bonus_id=12834/13440/6652/13696/13662/12699,content_tuning=1279
 #
 # Silvermoon Agent's Deflectors (305)
 # wrist=,id=244576,bonus_id=12214/13667/12497/13751/14001/8960/12384/8793/13696,content_tuning=3615,crafted_stats=40/36,crafting_quality=5
 #
-# Fury-fletched Armlets (295)
-# wrist=,id=251135,bonus_id=12834/13440/6652/13696/13662/12699,content_tuning=1279
+# Miststalker's Wristbands (295)
+# wrist=,id=272246,bonus_id=12834/6652/13695/13662,content_tuning=6015
 #
 # Miststalker's Cinch (295)
 # waist=,id=272245,bonus_id=12834/6652/13696/13662,content_tuning=6015
@@ -94,20 +94,17 @@ main_hand=,id=245771,enchant_id=8039,bonus_id=12214/13667/12497/13751/14004/1377
 # Miststalker's Striders (305)
 # feet=,id=272240,bonus_id=12841/6652/13662,content_tuning=6015
 #
-# Preyhunter's Signet (292)
-# finger1=,id=275527,bonus_id=12833/6652/13668,content_tuning=5236
+# Ula'tek's Bind (295)
+# finger1=,id=279010,enchant_id=7967,gem_id=240900,bonus_id=6652/13668/12834,content_tuning=5381
 #
 # Loa Worshiper's Band (285)
 # finger1=,id=251513,enchant_id=7967,gem_id=240890,bonus_id=12214/8960/13667/12497/12066/13622,content_tuning=3615,crafting_quality=5
 #
 # Preyhunter's Signet (292)
-# finger1=,id=275527,bonus_id=12833/40/13668,content_tuning=5236
+# finger1=,id=275527,bonus_id=12833/6652/13668,content_tuning=5236
 #
 # Forest Hunter's Hoop (295)
 # finger1=,id=256985,bonus_id=40/13668/12830,content_tuning=4240
-#
-# Ula'tek's Bind (295)
-# finger1=,id=279010,enchant_id=7967,gem_id=240900,bonus_id=6652/13668/12834,content_tuning=5381
 #
 # Preyhunter's Ring (292)
 # finger1=,id=275528,bonus_id=12833/6652/13668,content_tuning=5236
@@ -115,11 +112,8 @@ main_hand=,id=245771,enchant_id=8039,bonus_id=12214/13667/12497/13751/14004/1377
 # Colubrine Band (295)
 # finger1=,id=272147,bonus_id=12834/6652/13668,content_tuning=6015
 #
-# Fiber of Living Agony (308)
-# trinket1=,id=265657,bonus_id=6652/12838,content_tuning=6015
-#
-# Spirit-Rending Poison (295)
-# trinket1=,id=274497,bonus_id=12834/6652,content_tuning=6015
+# Preyhunter's Signet (292)
+# finger1=,id=275527,bonus_id=12833/40/13668,content_tuning=5236
 #
 # Lost Idol of the Hash'ey (295)
 # trinket1=,id=251783,bonus_id=12834/6652,content_tuning=6015
@@ -127,12 +121,24 @@ main_hand=,id=245771,enchant_id=8039,bonus_id=12214/13667/12497/13751/14004/1377
 # Void-Reaper's Libram (295)
 # trinket1=,id=251785,bonus_id=12834/6652,content_tuning=6015
 #
+# Spirit-Rending Poison (295)
+# trinket1=,id=274497,bonus_id=12834/6652,content_tuning=6015
+#
 # Crucible of Erratic Energies (295)
 # trinket1=,id=264507,bonus_id=12830,content_tuning=4240
+#
+# Fiber of Living Agony (308)
+# trinket1=,id=265657,bonus_id=6652/12838,content_tuning=6015
+#
+# Tarnished Dawnlit Mace (260)
+# main_hand=,id=258949,bonus_id=13901/6652,drop_level=90,content_tuning=5381
+#
+# Tarnished Dawnlit Mace (260)
+# main_hand=,id=258949,bonus_id=13901/6652,drop_level=90,content_tuning=3321
 
 ### Additional Character Info
 #
-# catalyst_currencies=2813:8/3269:8/3116:8/3378:8/3465:5
+# catalyst_currencies=2813:8/3269:8/3116:8/3378:8/3465:6
 #
 # upgrade_currencies=c:2122:13/c:3442:31/c:3445:18/c:3443:15/c:3444:42/c:3446:22/i:274476:1
 #
@@ -142,4 +148,4 @@ main_hand=,id=245771,enchant_id=8039,bonus_id=12214/13667/12497/13751/14004/1377
 #
 # bonus_roll_currencies=3418:1/3511:0
 
-# Checksum: b34adbf9
+# Checksum: f21c2067

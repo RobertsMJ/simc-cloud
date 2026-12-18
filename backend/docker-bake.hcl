@@ -1,5 +1,7 @@
 variable "REGISTRY" { default = "registry.localhost:5000/simc" }
 variable "TAG" { default = "dev" }
+# The commit images are built from, which their license notices point to. Bake can't run git, so Task supplies it.
+variable "REVISION" { default = "unknown" }
 
 variable "SIMC_COMMIT" { default = "c8b6462c3660d3589c35a23a5f351b8c47df0294" }
 # The simc branch SIMC_COMMIT is taken from; simc reports it in its JSON output.
@@ -22,11 +24,12 @@ group "default" {
 target "app" {
   name   = "${SERVICE}"
   matrix = { SERVICE = ["api", "farseer", "target-dummy", "blacksmith", "migrate"] }
-  args   = { SERVICE = "${SERVICE}" }
+  args   = { SERVICE = "${SERVICE}", REVISION = REVISION }
   target = "prod"
   tags   = ["${REGISTRY}/${SERVICE}:${TAG}"]
   labels = {
-    "org.opencontainers.image.source" = "https://github.com/RobertsMJ/simc-cloud"
+    "org.opencontainers.image.source"   = "https://github.com/RobertsMJ/simc-cloud"
+    "org.opencontainers.image.revision" = REVISION
   }
 }
 

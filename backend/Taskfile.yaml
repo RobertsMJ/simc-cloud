@@ -52,8 +52,11 @@ tasks:
           if [ "{{ARCH}}" = arm64 ]; then echo true; exit 0; fi
           published=$({{.TASK_EXE}} simc:published) || exit 1
           if [ "$published" = true ]; then echo false; else echo true; fi
+      REVISION:
+        sh: git rev-parse HEAD
     env:
       SIMC_BUILD_LOCAL: "{{.SIMC_BUILD_LOCAL}}"
+      REVISION: "{{.REVISION}}"
     cmds:
       - SIMC_PGO="${SIMC_PGO:-false}" docker bake --file docker-bake.hcl {{.ARGS}}
   simc:ref:
@@ -99,5 +102,5 @@ tasks:
         sh: |
           {{.TASK_EXE}} simc:version || exit 1
     cmds:
-      - curl -L --output-dir ./gamedata/data -O "https://raw.githubusercontent.com/simulationcraft/simc/{{ .SIMC_VERSION }}/engine/dbc/generated/item_data.inc"
+      - curl -fL --output-dir ./gamedata/data -O "https://raw.githubusercontent.com/simulationcraft/simc/{{ .SIMC_VERSION }}/engine/dbc/generated/item_data.inc"
       - SIMC_VERSION="{{ .SIMC_VERSION }}" go generate ./gamedata

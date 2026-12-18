@@ -1,0 +1,19 @@
+Files in backend/gamedata/data/: Copyright (C) the SimulationCraft contributors.
+
+Every file in backend/gamedata/data/ is copied unmodified from SimulationCraft
+(https://github.com/simulationcraft/simc), from the directory engine/dbc/generated/ under the same file
+name, at the simc commit pinned by SIMC_COMMIT in backend/docker-bake.hcl. CI re-downloads each of them
+at that commit and fails if any differs. SimulationCraft is free software under the GNU General Public
+License version 3; see COPYING. SimulationCraft ships the GPLv3 text without saying "only" or "or any
+later version"; this repository labels it GPL-3.0-only, which is an inference, not an upstream statement.
+
+Every *_gen.go file under backend/gamedata/ is a modified version of the file named in its header:
+a generator in backend/gamedata/ extracts a subset of that file's data into Go. Each is released under the GNU
+General Public License version 3. These modifications were introduced 2026-12-18; each later
+regeneration is dated by the git commit that changed the generated file.
+
+Any binary that links backend/gamedata or a package under it is conveyed under the GPLv3 as a whole. The
+rest of this repository's own code is MIT-licensed; see LICENSE at the repository root.
+
+This material comes with ABSOLUTELY NO WARRANTY, to the extent permitted by applicable law; see
+sections 15 and 16 of COPYING.

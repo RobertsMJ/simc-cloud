@@ -27,6 +27,17 @@ jobs:
           task backend:format
           git diff --exit-code
 
+      # Re-downloads simc's game data at SIMC_COMMIT and regenerates from it, so a simc bump, a hand edit, or a
+      # generator change that wasn't regenerated all show up as a change.
+      - name: Game data drift
+        run: |
+          task backend:simc:gen-gamedata
+          if [ -n "$(git status --porcelain -- backend/gamedata)" ]; then
+            git status --short -- backend/gamedata
+            echo "::error::backend/gamedata is out of step with SIMC_COMMIT: run task backend:simc:gen-gamedata and commit the result"
+            exit 1
+          fi
+
       - name: Lint
         run: task backend:lint
 
