@@ -37,9 +37,10 @@ var slotOrder = func() []slotRequirement {
 	return order
 }()
 
-type slotCandidate struct {
+type candidate struct {
 	slot         simc.SlotGroup
 	item         *simc.Item
+	altItem      *simc.Item // offhand, 2nd trinket or ring
 	talent       *simc.Talent
 	omniumTalent *simc.OmniumTalents
 }
@@ -55,7 +56,9 @@ func NewService(log *slog.Logger) *Service {
 }
 
 // TODO: parse, don't validate
-func (s *Service) CountGearsets(baseline simc.Loadout, options models.Candidates) int {
+func (s *Service) CountGearsets(spec models.JobSpec) int {
+	options := spec.Options
+
 	// do math
 	// simply multiple number of options for each slot
 	// trinkets and rings are n choose 2
@@ -94,39 +97,55 @@ func (s *Service) CountGearsets(baseline simc.Loadout, options models.Candidates
 // GenerateGearsets does not include the baseline loadout in the returned gearsets
 // TODO: Treat weapons as one choice (main-hand, off-hand) where off-hand is optional. From input, build the valid pairs
 // and then treat each valid pair as a single choice in the gearset generation
-func (s *Service) GenerateGearsets(baseline simc.Loadout, options models.Candidates) []simc.Loadout {
-	bySlot := map[simc.SlotGroup][]slotCandidate{}
+func (s *Service) GenerateGearsets(spec models.JobSpec) []simc.Loadout {
+	baseline := spec.Base
+	options := spec.Options
+
+	bySlot := map[simc.SlotGroup][]candidate{}
 	// add candidates
 	for i, item := range options.Items {
 		// there is a candidate for this item slot - initialize with the baseline
+		if item.Slot == simc.SlotGroupWeapon ||
+			item.Slot == simc.SlotGroupFinger ||
+			item.Slot == simc.SlotGroupTrinket {
+			// skip weapons, handled as a group
+			continue
+		}
 		if len(bySlot[item.Slot]) == 0 {
-			bySlot[item.Slot] = []slotCandidate{}
+			bySlot[item.Slot] = []candidate{}
 			// handle multi-slot items (e.g., rings, trinkets)
 			for _, slot := range item.Slot.Slots() {
 				equipped := baseline.Items[slot]
-				bySlot[item.Slot] = append(bySlot[item.Slot], slotCandidate{slot: item.Slot, item: &equipped})
+				bySlot[item.Slot] = append(bySlot[item.Slot], candidate{slot: item.Slot, item: &equipped})
 			}
 		}
-		bySlot[item.Slot] = append(bySlot[item.Slot], slotCandidate{slot: item.Slot, item: &options.Items[i]})
+		bySlot[item.Slot] = append(bySlot[item.Slot], candidate{slot: item.Slot, item: &options.Items[i]})
 	}
+
+	// Generate weapon candidates separately as they are treated as a group
+	bySlot[simc.SlotGroupWeapon] = s.generateWeaponCandidates(spec)
+	// Generate ring combinations
+	bySlot[simc.SlotGroupFinger] = s.generatePairCandidates(spec, simc.SlotGroupFinger)
+	// Generate trinket combinations
+	bySlot[simc.SlotGroupTrinket] = s.generatePairCandidates(spec, simc.SlotGroupTrinket)
 
 	// if there are any talent options, initialize the slot with the baseline talent
 	if len(options.Talents) > 0 {
-		bySlot[slotTalent] = []slotCandidate{
+		bySlot[slotTalent] = []candidate{
 			{slot: slotTalent, talent: &baseline.Talents},
 		}
 		for _, talent := range options.Talents {
-			bySlot[slotTalent] = append(bySlot[slotTalent], slotCandidate{slot: slotTalent, talent: &talent})
+			bySlot[slotTalent] = append(bySlot[slotTalent], candidate{slot: slotTalent, talent: &talent})
 		}
 	}
 
 	// if there are any omnium talent options, initialize the slot with the baseline omnium talent
 	if len(options.OmniumTalents) > 0 {
-		bySlot[slotOmnium] = []slotCandidate{
+		bySlot[slotOmnium] = []candidate{
 			{slot: slotOmnium, omniumTalent: &baseline.OmniumTalents},
 		}
 		for _, omnium := range options.OmniumTalents {
-			bySlot[slotOmnium] = append(bySlot[slotOmnium], slotCandidate{slot: slotOmnium, omniumTalent: &omnium})
+			bySlot[slotOmnium] = append(bySlot[slotOmnium], candidate{slot: slotOmnium, omniumTalent: &omnium})
 		}
 	}
 
@@ -195,6 +214,8 @@ func (s *Service) GenerateGearsets(baseline simc.Loadout, options models.Candida
 				slots := item.Slot.Slots()
 				slot := slots[picked]
 				current.Items[slot] = item
+			case simc.SlotGroupWeapon:
+				// TODO: Apply from generated weapon candidate
 			default:
 				if candidate.item == nil {
 					s.log.Warn("nil item candidate") // TODO: need more info, this shouldn't happen
@@ -210,4 +231,16 @@ func (s *Service) GenerateGearsets(baseline simc.Loadout, options models.Candida
 	backtrack(0, 0, 0)
 
 	return results
+}
+
+// generateWeaponCandidates generates candidate items for weapon slots, varying by class/spec, weapon type (2h/1h/off-hand), etc
+func (s *Service) generateWeaponCandidates(spec models.JobSpec) []candidate {
+	// TODO
+	return []candidate{}
+}
+
+// generatePairCandidates generates candidate items for slots that come in pairs, such as fingers and trinkets.
+func (s *Service) generatePairCandidates(spec models.JobSpec, slot simc.SlotGroup) []candidate {
+	// TODO
+	return []candidate{}
 }

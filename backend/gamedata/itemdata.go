@@ -1,5 +1,10 @@
 package gamedata
 
+import (
+	"fmt"
+	"slices"
+)
+
 //go:generate go run gen.go -i ./data/item_data.inc -o items_gen.go -c $SIMC_VERSION
 
 // ItemData is the subset of simc's dbc_item_data_t (engine/dbc/item_data.hpp)
@@ -93,3 +98,24 @@ const (
 	ArmorSubclassCosmetic ItemSubclass = 5
 	ArmorSubclassShield   ItemSubclass = 6
 )
+
+var ErrItemNotFound = fmt.Errorf("not found")
+
+func GetItemDataByID(id int) (*ItemData, error) {
+	id32 := uint32(id)
+	idx, ok := slices.BinarySearchFunc(items, id, func(i ItemData, id int) int {
+		switch {
+		case i.ID < id32:
+			return -1
+		case i.ID > id32:
+			return 1
+		default:
+			return 0
+		}
+	})
+	if !ok {
+		return nil, fmt.Errorf("%v: ID %d", ErrItemNotFound, id)
+	}
+	found := items[idx]
+	return &found, nil
+}

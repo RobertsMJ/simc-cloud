@@ -22,6 +22,11 @@ func (l Loadout) Hash() string {
 func (l Loadout) getStrings() []string {
 	res := []string{}
 	for _, slot := range slices.Sorted(maps.Keys(l.Items)) {
+		if item, ok := l.Items[slot]; ok {
+			res = append(res, item.render(slot))
+		} else {
+			res = append(res, fmt.Sprintf("%s=", slot))
+		}
 		res = append(res, l.Items[slot].render(slot))
 	}
 	res = append(res, l.Talents.render(), l.OmniumTalents.render("omnium_talents"))
