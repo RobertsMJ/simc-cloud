@@ -3,6 +3,7 @@ package gearset
 import (
 	"log/slog"
 	"maps"
+	"slices"
 
 	"github.com/RobertsMJ/simc-cloud/backend/models"
 	"github.com/RobertsMJ/simc-cloud/backend/simc"
@@ -14,33 +15,28 @@ const (
 )
 
 type slotRequirement struct {
-	Slot  simc.SlotGroup
-	Count int
+	Slot simc.SlotGroup
 }
 
 var slotOrder = func() []slotRequirement {
 	var order []slotRequirement
-	for group, slots := range simc.SlotsByGroup {
+	for _, group := range slices.Sorted(maps.Keys(simc.SlotsByGroup)) {
 		order = append(order, slotRequirement{
-			Slot:  group,
-			Count: len(slots),
+			Slot: group,
 		})
 	}
 	order = append(order, slotRequirement{
-		Slot:  slotTalent,
-		Count: 1,
+		Slot: slotTalent,
 	})
 	order = append(order, slotRequirement{
-		Slot:  slotOmnium,
-		Count: 1,
+		Slot: slotOmnium,
 	})
 	return order
 }()
 
 type candidate struct {
 	slot         simc.SlotGroup
-	item         *simc.Item
-	altItem      *simc.Item // offhand, 2nd trinket or ring
+	items        map[simc.ItemSlot]simc.Item
 	talent       *simc.Talent
 	omniumTalent *simc.OmniumTalents
 }
@@ -108,18 +104,34 @@ func (s *Service) GenerateGearsets(spec models.JobSpec) []simc.Loadout {
 		if item.Slot == simc.SlotGroupWeapon ||
 			item.Slot == simc.SlotGroupFinger ||
 			item.Slot == simc.SlotGroupTrinket {
-			// skip weapons, handled as a group
+			// skip weapons, rings, and trinkets, handled as a group
 			continue
 		}
 		if len(bySlot[item.Slot]) == 0 {
 			bySlot[item.Slot] = []candidate{}
-			// handle multi-slot items (e.g., rings, trinkets)
+			// init multi-slot items (e.g., rings, trinkets)
 			for _, slot := range item.Slot.Slots() {
 				equipped := baseline.Items[slot]
-				bySlot[item.Slot] = append(bySlot[item.Slot], candidate{slot: item.Slot, item: &equipped})
+				bySlot[item.Slot] = append(
+					bySlot[item.Slot],
+					candidate{
+						slot: item.Slot,
+						items: map[simc.ItemSlot]simc.Item{
+							slot: equipped,
+						},
+					},
+				)
 			}
 		}
-		bySlot[item.Slot] = append(bySlot[item.Slot], candidate{slot: item.Slot, item: &options.Items[i]})
+		bySlot[item.Slot] = append(
+			bySlot[item.Slot],
+			candidate{
+				slot: item.Slot,
+				items: map[simc.ItemSlot]simc.Item{
+					item.Slot.Slots()[0]: options.Items[i],
+				},
+			},
+		)
 	}
 
 	// Generate weapon candidates separately as they are treated as a group
@@ -156,8 +168,8 @@ func (s *Service) GenerateGearsets(spec models.JobSpec) []simc.Loadout {
 		OmniumTalents: baseline.OmniumTalents,
 	}
 
-	var backtrack func(slotIdx, startIdx, picked int)
-	backtrack = func(slotIdx, startIdx, picked int) {
+	var backtrack func(slotIdx, startIdx int)
+	backtrack = func(slotIdx, startIdx int) {
 		if slotIdx >= len(slotOrder) {
 			results = append(results, simc.Loadout{
 				Items:         maps.Clone(current.Items),
@@ -172,13 +184,7 @@ func (s *Service) GenerateGearsets(spec models.JobSpec) []simc.Loadout {
 
 		// no options for this slot, move on
 		if len(candidates) == 0 {
-			backtrack(slotIdx+1, 0, 0)
-		}
-
-		// if we have picked enough items for this slot, move to the next slot
-		if picked >= req.Count {
-			backtrack(slotIdx+1, 0, 0)
-			return
+			backtrack(slotIdx+1, 0)
 		}
 
 		for i := startIdx; i < len(candidates); i++ {
@@ -196,44 +202,26 @@ func (s *Service) GenerateGearsets(spec models.JobSpec) []simc.Loadout {
 					continue
 				}
 				current.OmniumTalents = *candidate.omniumTalent
-			case simc.SlotGroupFinger:
-				if candidate.item == nil {
-					s.log.Warn("nil finger item candidate") // TODO: need more info, this shouldn't happen
-					continue
-				}
-				item := *candidate.item
-				slots := item.Slot.Slots()
-				slot := slots[picked]
-				current.Items[slot] = item
-			case simc.SlotGroupTrinket:
-				if candidate.item == nil {
-					s.log.Warn("nil trinket item candidate") // TODO: need more info, this shouldn't happen
-					continue
-				}
-				item := *candidate.item
-				slots := item.Slot.Slots()
-				slot := slots[picked]
-				current.Items[slot] = item
-			case simc.SlotGroupWeapon:
-				// TODO: Apply from generated weapon candidate
 			default:
-				if candidate.item == nil {
+				if candidate.items == nil {
 					s.log.Warn("nil item candidate") // TODO: need more info, this shouldn't happen
 					continue
 				}
-				item := *candidate.item
-				current.Items[item.Slot.Slots()[0]] = item
+				maps.Copy(current.Items, candidate.items)
 			}
-			backtrack(slotIdx, i+1, picked+1)
+			backtrack(slotIdx+1, 0)
 		}
 	}
 
-	backtrack(0, 0, 0)
+	backtrack(0, 0)
 
 	return results
 }
 
 // generateWeaponCandidates generates candidate items for weapon slots, varying by class/spec, weapon type (2h/1h/off-hand), etc
+// Sort the baseline plus the options into a main-hand pool and an off-hand pool.
+// Every two-hander or ranged weapon becomes its own candidate with an empty off-hand.
+// Every one-hand main-hand gets paired with every off-hand, skipping cases where the same item ends up in both hands.
 func (s *Service) generateWeaponCandidates(spec models.JobSpec) []candidate {
 	// TODO
 	return []candidate{}
@@ -241,6 +229,42 @@ func (s *Service) generateWeaponCandidates(spec models.JobSpec) []candidate {
 
 // generatePairCandidates generates candidate items for slots that come in pairs, such as fingers and trinkets.
 func (s *Service) generatePairCandidates(spec models.JobSpec, slot simc.SlotGroup) []candidate {
-	// TODO
-	return []candidate{}
+	opts := []simc.Item{}
+	// baseline
+	for _, slot := range simc.SlotsByGroup[slot] {
+		opts = append(opts, spec.Base.Items[slot])
+	}
+
+	// options
+	for _, item := range spec.Options.Items {
+		if item.Slot == slot {
+			opts = append(opts, item)
+		}
+	}
+
+	candidates := []candidate{}
+
+	for i := 0; i < len(opts); i++ {
+		for j := i + 1; j < len(opts); j++ {
+			primary := opts[i]
+			secondary := opts[j]
+			if primary.ID == secondary.ID {
+				continue
+			}
+			// Stable ordering: primary ID < secondary ID
+			if primary.ID > secondary.ID {
+				primary, secondary = secondary, primary
+			}
+			// TODO: de-duplication? how to account for diff item level?
+			candidates = append(candidates, candidate{
+				slot: slot,
+				items: map[simc.ItemSlot]simc.Item{
+					simc.SlotsByGroup[slot][0]: primary,
+					simc.SlotsByGroup[slot][1]: secondary,
+				},
+			})
+		}
+	}
+
+	return candidates
 }

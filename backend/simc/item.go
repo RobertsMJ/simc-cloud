@@ -37,6 +37,8 @@ type Item struct {
 	TitanDiscID         int    `json:"titan_disc_id,omitempty"`
 }
 
+var EmptyItem = Item{ID: -1}
+
 func newItem(s statement) (Item, error) {
 	var i Item
 	var err error
@@ -89,6 +91,10 @@ func isItemKey(key string) bool {
 }
 
 func (i Item) render(slot ItemSlot) string {
+	if i.ID == EmptyItem.ID {
+		return fmt.Sprintf("%s=none", slot)
+	}
+
 	res := []string{
 		fmt.Sprintf(`%s=`, slot),
 		fmt.Sprintf(`id=%d`, i.ID),
