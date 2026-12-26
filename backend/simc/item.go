@@ -133,3 +133,14 @@ func (i Item) render(slot ItemSlot) string {
 
 	return strings.Join(res, ",")
 }
+
+func (i Item) Identity() string {
+	return fmt.Sprintf(
+		"%d|%s|%s|%s|%s|%d",
+		i.ID,
+		i.BonusID.render(),
+		i.GemID.render(),
+		i.EnchantID.render(),
+		i.CraftedStats.render(),
+		i.CraftingQuality)
+}

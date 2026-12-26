@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/RobertsMJ/simc-cloud/backend/gamedata"
 	"github.com/RobertsMJ/simc-cloud/backend/models"
 	"github.com/RobertsMJ/simc-cloud/backend/simc"
 )
@@ -218,27 +219,69 @@ func (s *Service) GenerateGearsets(spec models.JobSpec) []simc.Loadout {
 	return results
 }
 
+type weapon struct {
+	item          simc.Item
+	inventoryType gamedata.InventoryType
+}
+
 // generateWeaponCandidates generates candidate items for weapon slots, varying by class/spec, weapon type (2h/1h/off-hand), etc
 // Sort the baseline plus the options into a main-hand pool and an off-hand pool.
 // Every two-hander or ranged weapon becomes its own candidate with an empty off-hand.
 // Every one-hand main-hand gets paired with every off-hand, skipping cases where the same item ends up in both hands.
 func (s *Service) generateWeaponCandidates(spec models.JobSpec) []candidate {
 	// TODO
+	wowspec := spec.Character.GetSpec()
+	equipStyles := stylesBySpec[wowspec]
+
+	mainhandOpts := []weapon{}
+	offhandOpts := []weapon{}
+
+	for _, slot := range simc.SlotsByGroup[simc.SlotGroupWeapon] {
+		item := spec.Base.Items[slot]
+		itemData, err := gamedata.GetItemDataByID(item.ID)
+		if err != nil {
+			s.log.Warn("failed to get item data", "itemID", item.ID, "err", err)
+			continue
+		}
+		weapon := weapon{
+			item:          item,
+			inventoryType: itemData.InventoryType,
+		}
+		switch weapon.inventoryType {
+		case gamedata.InventoryTypeTwoHandWeapon,
+			gamedata.InventoryTypeWeaponMainHand:
+			mainhandOpts = append(mainhandOpts, weapon)
+		case gamedata.InventoryTypeWeaponOffHand:
+			offhandOpts = append(offhandOpts, weapon)
+		case gamedata.InventoryTypeWeapon:
+			mainhandOpts = append(mainhandOpts, weapon)
+			offhandOpts = append(offhandOpts, weapon)
+		}
+	}
+
+	// TODO
+
 	return []candidate{}
 }
 
 // generatePairCandidates generates candidate items for slots that come in pairs, such as fingers and trinkets.
 func (s *Service) generatePairCandidates(spec models.JobSpec, slot simc.SlotGroup) []candidate {
 	opts := []simc.Item{}
+	seen := map[string]bool{}
 	// baseline
 	for _, slot := range simc.SlotsByGroup[slot] {
-		opts = append(opts, spec.Base.Items[slot])
+		item := spec.Base.Items[slot]
+		opts = append(opts, item)
+		seen[item.Identity()] = true
 	}
 
 	// options
 	for _, item := range spec.Options.Items {
 		if item.Slot == slot {
-			opts = append(opts, item)
+			if !seen[item.Identity()] {
+				opts = append(opts, item)
+				seen[item.Identity()] = true
+			}
 		}
 	}
 
