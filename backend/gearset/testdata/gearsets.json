@@ -1,4 +1,14 @@
 {
+  "character": {
+    "name": "Kestw",
+    "class": "warrior",
+    "level": 90,
+    "role": "attack",
+    "spec": "arms",
+    "race": "night_elf",
+    "region": "us",
+    "server": "illidan"
+  },
   "base": {
     "items": {
       "back": {
@@ -66,7 +76,7 @@
         "content_tuning": 1279
       },
       "main_hand": {
-        "slot": "main_hand",
+        "slot": "weapon",
         "name": "Blood Knight's Impetus (331)",
         "id": 237847,
         "enchant_id": [8689],

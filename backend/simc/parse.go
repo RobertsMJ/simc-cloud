@@ -40,12 +40,12 @@ func Parse(r io.Reader) (AddonExport, error) {
 			if s.Disabled {
 				bagItems = append(bagItems, item)
 			} else {
-				for _, slot := range item.Slot.Slots() {
-					if activeLoadout.Items[slot].ID == 0 {
-						activeLoadout.Items[slot] = item
-						break
-					}
+				var slot ItemSlot
+				if slot, err = newItemSlot(s.Key); err != nil {
+					return AddonExport{}, err
 				}
+
+				activeLoadout.Items[slot] = item
 			}
 		case s.Key == talentKey:
 			talent, err := newTalent(s.Comment, s.Value)

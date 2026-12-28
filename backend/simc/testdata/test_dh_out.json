@@ -140,7 +140,7 @@
         ]
       },
       "main_hand": {
-        "slot": "main_hand",
+        "slot": "weapon",
         "name": "Mystakria's Harvester (298)",
         "id": 193717,
         "enchant_id": [
@@ -168,7 +168,7 @@
         "content_tuning": 6015
       },
       "off_hand": {
-        "slot": "off_hand",
+        "slot": "weapon",
         "name": "Spellbreaker's Warglaive (295)",
         "id": 237840,
         "enchant_id": [
@@ -802,7 +802,7 @@
       "content_tuning": 1279
     },
     {
-      "slot": "off_hand",
+      "slot": "weapon",
       "name": "Grimoire of the Eternal Light (263)",
       "id": 249276,
       "bonus_id": [

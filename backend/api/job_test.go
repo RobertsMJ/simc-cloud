@@ -224,6 +224,27 @@ func (s *JobHandlerTestSuite) TestCreateJob_MissingCharacter() {
 	s.Zero(s.svc.calls, "service should not be called")
 }
 
+func (s *JobHandlerTestSuite) TestCreateJob_OptionWithoutSlot() {
+	cases := map[string]func(option map[string]any){
+		"missing": func(option map[string]any) { delete(option, "slot") },
+		"empty":   func(option map[string]any) { option["slot"] = "" },
+	}
+	for name, breakSlot := range cases {
+		s.Run(name, func() {
+			var body map[string]any
+			s.Require().NoError(json.Unmarshal(s.reqBody, &body))
+			breakSlot(body["options"].(map[string]any)["items"].([]any)[0].(map[string]any))
+			withoutSlot, err := json.Marshal(body)
+			s.Require().NoError(err)
+
+			resp := s.putJob(withoutSlot)
+
+			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+			s.Zero(s.svc.calls, "service should not be called")
+		})
+	}
+}
+
 func (s *JobHandlerTestSuite) TestServiceErrors() {
 	wrapped := func(err error) error { return fmt.Errorf("create %s: %w", jobID, err) }
 	cases := map[string]struct {

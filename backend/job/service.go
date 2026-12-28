@@ -6,12 +6,11 @@ import (
 	"log/slog"
 
 	"github.com/RobertsMJ/simc-cloud/backend/models"
-	"github.com/RobertsMJ/simc-cloud/backend/simc"
 	"github.com/RobertsMJ/simc-cloud/backend/transport/queue"
 )
 
 type GearsetCounter interface {
-	CountGearsets(baseline simc.Loadout, options models.Candidates) int
+	CountGearsets(models.JobSpec) int
 }
 
 type Service struct {
@@ -39,7 +38,7 @@ func NewService(
 }
 
 func (s *Service) Create(ctx context.Context, id string, spec models.JobSpec) (models.Job, bool, error) {
-	if count := s.gearsetService.CountGearsets(spec.Base, spec.Options); count > s.config.MaxGearsets {
+	if count := s.gearsetService.CountGearsets(spec); count > s.config.MaxGearsets {
 		return models.Job{}, false, fmt.Errorf("%w: %d", ErrTooManyGearsets, count)
 	}
 

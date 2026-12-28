@@ -139,7 +139,7 @@
         "content_tuning": 1279
       },
       "main_hand": {
-        "slot": "main_hand",
+        "slot": "weapon",
         "name": "Blood Knight's Impetus (331)",
         "id": 237847,
         "enchant_id": [

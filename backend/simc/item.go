@@ -21,7 +21,7 @@ const (
 )
 
 type Item struct {
-	Slot SlotGroup `json:"slot"`
+	Slot SlotGroup `json:"slot,omitempty" required:"true"`
 	Name string    `json:"name,omitempty"`
 	ID   int       `json:"id"`
 
@@ -136,11 +136,12 @@ func (i Item) render(slot ItemSlot) string {
 
 func (i Item) Identity() string {
 	return fmt.Sprintf(
-		"%d|%s|%s|%s|%s|%d",
+		"%d|%s|%s|%s|%s|%d|%d",
 		i.ID,
 		i.BonusID.render(),
 		i.GemID.render(),
 		i.EnchantID.render(),
 		i.CraftedStats.render(),
-		i.CraftingQuality)
+		i.CraftingQuality,
+		i.ContentTuning)
 }

@@ -22,6 +22,8 @@ func AsApiHandler(h any) any {
 	)
 }
 
+var _ job.GearsetCounter = (*gearset.Service)(nil)
+
 func BuildOptions() []fx.Option {
 	return []fx.Option{
 		natsx.Module,

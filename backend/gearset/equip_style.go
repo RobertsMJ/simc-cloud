@@ -19,7 +19,7 @@ var (
 	}
 	styleDualWield = equipStyle{
 		mainHand: []gamedata.InventoryType{gamedata.InventoryTypeWeapon, gamedata.InventoryTypeWeaponMainHand},
-		offHand:  []gamedata.InventoryType{gamedata.InventoryTypeWeapon},
+		offHand:  []gamedata.InventoryType{gamedata.InventoryTypeWeapon, gamedata.InventoryTypeWeaponOffHand},
 	}
 	styleShield = equipStyle{
 		mainHand: []gamedata.InventoryType{gamedata.InventoryTypeWeapon, gamedata.InventoryTypeWeaponMainHand},

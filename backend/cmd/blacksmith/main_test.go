@@ -9,15 +9,15 @@ import (
 	"go.uber.org/fx"
 )
 
-type GenerateGearsetTestSuite struct {
+type BlacksmithTestSuite struct {
 	suite.Suite
 }
 
-func TestGenerateGearsetTestSuite(t *testing.T) {
-	suite.Run(t, new(GenerateGearsetTestSuite))
+func TestBlacksmithTestSuite(t *testing.T) {
+	suite.Run(t, new(BlacksmithTestSuite))
 }
 
-func (s *GenerateGearsetTestSuite) TestApp() {
+func (s *BlacksmithTestSuite) TestApp() {
 	combinedOptions := append(platform.DefaultOptions(), main.BuildOptions()...)
 	s.NoError(fx.ValidateApp(combinedOptions...))
 }
