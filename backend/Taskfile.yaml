@@ -28,7 +28,7 @@ tasks:
   test:update:
     desc: Update the backend test snapshots
     cmds:
-      - go test  ./simc -update
+      - go test ./simc ./api -update
   validate:
     desc: Validate the backend codebase
     deps: [format, lint, test, test:integration]
