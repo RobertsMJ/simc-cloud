@@ -8,10 +8,7 @@
             "items": {
               "$ref": "#/components/schemas/Item"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "character": {
             "$ref": "#/components/schemas/Character"
@@ -29,10 +26,7 @@
             "items": {
               "$ref": "#/components/schemas/Talent"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
         "required": [
@@ -344,6 +338,21 @@
             "type": "integer"
           },
           "slot": {
+            "enum": [
+              "head",
+              "neck",
+              "shoulder",
+              "back",
+              "chest",
+              "wrist",
+              "hands",
+              "waist",
+              "legs",
+              "feet",
+              "finger",
+              "trinket",
+              "weapon"
+            ],
             "type": "string"
           },
           "titan_disc_id": {
@@ -390,25 +399,6 @@
         ],
         "type": "object"
       },
-      "JobStatusChanged": {
-        "additionalProperties": false,
-        "properties": {
-          "error": {
-            "type": "string"
-          },
-          "job_id": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "job_id",
-          "status"
-        ],
-        "type": "object"
-      },
       "JobStatusErrorEvent": {
         "additionalProperties": false,
         "properties": {
@@ -434,6 +424,32 @@
           "job_id",
           "code",
           "message"
+        ],
+        "type": "object"
+      },
+      "JobStatusEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "done",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status"
         ],
         "type": "object"
       },
@@ -472,10 +488,7 @@
             "items": {
               "$ref": "#/components/schemas/GearsetView"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -487,6 +500,7 @@
           "status": {
             "enum": [
               "pending",
+              "in_progress",
               "done",
               "error"
             ],
@@ -768,7 +782,7 @@
                       {
                         "properties": {
                           "data": {
-                            "$ref": "#/components/schemas/JobStatusChanged"
+                            "$ref": "#/components/schemas/JobStatusEvent"
                           },
                           "event": {
                             "const": "message",

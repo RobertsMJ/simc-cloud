@@ -25,14 +25,14 @@ type JobService interface {
 // JobView is separate from models.Job so the API doesn't change with the database schema.
 type JobView struct {
 	ID                string        `json:"id" format:"uuid"`
-	Status            models.Status `json:"status" enum:"pending,done,error"`
+	Status            models.Status `json:"status" enum:"pending,in_progress,done,error"`
 	CreatedAt         time.Time     `json:"created_at"`
 	CompletedAt       *time.Time    `json:"completed_at,omitempty"`
 	SimcVersion       *string       `json:"simc_version,omitempty"`
 	BaselineDPS       *float64      `json:"baseline_dps,omitempty"`
 	BaselineDPSStdErr *float64      `json:"baseline_dps_std_err,omitempty"`
 	Error             *string       `json:"error,omitempty"`
-	Gearsets          []GearsetView `json:"gearsets,omitempty"`
+	Gearsets          []GearsetView `json:"gearsets,omitempty" nullable:"false"`
 }
 
 type GearsetView struct {
@@ -45,7 +45,7 @@ type GearsetView struct {
 func newJobView(j models.Job) JobView {
 	var gearsets []GearsetView
 	for _, g := range j.Gearsets {
-		gearsets = append(gearsets, GearsetView{ID: g.ID, Loadout: g.Loadout, DPS: g.DPS, DPSStdErr: g.DPSStdErr})
+		gearsets = append(gearsets, GearsetView{ID: g.ID, Loadout: newLoadoutView(g.Loadout), DPS: g.DPS, DPSStdErr: g.DPSStdErr})
 	}
 	return JobView{
 		ID:                j.ID,
@@ -58,6 +58,18 @@ func newJobView(j models.Job) JobView {
 		Error:             j.Error,
 		Gearsets:          gearsets,
 	}
+}
+
+// newLoadoutView drops empty items, so a client sees an empty slot only as a missing key.
+func newLoadoutView(l simc.Loadout) simc.Loadout {
+	items := make(map[simc.ItemSlot]simc.Item, len(l.Items))
+	for slot, item := range l.Items {
+		if !item.IsEmpty() {
+			items[slot] = item
+		}
+	}
+	l.Items = items
+	return l
 }
 
 type JobHandler struct {
@@ -109,7 +121,7 @@ func (h *JobHandler) RegisterHandler(api huma.API) {
 			Description: jobStatusEventsDescription,
 		},
 		map[string]any{
-			"message":   models.JobStatusChanged{},
+			"message":   JobStatusEvent{},
 			"job_error": JobStatusErrorEvent{},
 		},
 		h.HandleJobStatusEvents,
@@ -173,6 +185,14 @@ EventSource reconnect. Each connection starts from the current status.`
 type SubscribeJobStatusRequest struct {
 	ID string `path:"id" format:"uuid"`
 }
+
+// JobStatusEvent is separate from models.JobStatusChanged so the API doesn't change with the queue message.
+type JobStatusEvent struct {
+	JobID  string        `json:"job_id" format:"uuid"`
+	Status models.Status `json:"status" enum:"pending,in_progress,done,error"`
+	Error  *string       `json:"error,omitempty"`
+}
+
 type JobStatusErrorCode string
 
 const (
@@ -219,7 +239,7 @@ func (h *JobHandler) HandleJobStatusEvents(ctx context.Context, request *Subscri
 		h.sendJobStatusError(ctx, send, request.ID, err)
 		return
 	}
-	if err := send.Data(models.JobStatusChanged{
+	if err := send.Data(JobStatusEvent{
 		JobID:  job.ID,
 		Status: job.Status,
 		Error:  job.Error,
@@ -242,7 +262,7 @@ func (h *JobHandler) HandleJobStatusEvents(ctx context.Context, request *Subscri
 			if !ok {
 				return
 			}
-			if err := send.Data(evt); err != nil {
+			if err := send.Data(JobStatusEvent(evt)); err != nil {
 				h.log.Warn("failed to send job status changed event", "error", err)
 				return
 			}

@@ -336,7 +336,7 @@ func (g gearset) with(c candidate) gearset {
 }
 
 func itemOrEmpty(items map[simc.ItemSlot]simc.Item, slot simc.ItemSlot) simc.Item {
-	if item, ok := items[slot]; ok && item.ID != 0 {
+	if item := items[slot]; !item.IsEmpty() {
 		return item
 	}
 	return simc.EmptyItem

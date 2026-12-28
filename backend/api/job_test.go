@@ -17,6 +17,7 @@ import (
 	"github.com/RobertsMJ/simc-cloud/backend/job"
 	"github.com/RobertsMJ/simc-cloud/backend/models"
 	"github.com/RobertsMJ/simc-cloud/backend/platform/httpx"
+	"github.com/RobertsMJ/simc-cloud/backend/simc"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/stretchr/testify/suite"
@@ -143,11 +144,11 @@ func parseSSE(stream string) []sseEvent {
 	return events
 }
 
-func (s *JobHandlerTestSuite) statusMessages(stream string) []models.JobStatusChanged {
-	var got []models.JobStatusChanged
+func (s *JobHandlerTestSuite) statusMessages(stream string) []api.JobStatusEvent {
+	var got []api.JobStatusEvent
 	for _, evt := range parseSSE(stream) {
 		s.Require().Equal("message", evt.name, "unexpected event: %s", evt.data)
-		var msg models.JobStatusChanged
+		var msg api.JobStatusEvent
 		s.Require().NoError(json.Unmarshal([]byte(evt.data), &msg))
 		got = append(got, msg)
 	}
@@ -317,8 +318,34 @@ func (s *JobHandlerTestSuite) TestFindJobByID_Found() {
 		Status:      models.StatusDone,
 		CreatedAt:   createdAt,
 		BaselineDPS: &dps,
-		Gearsets:    []api.GearsetView{{ID: "gs-1", DPS: 130000, DPSStdErr: 12.5}},
+		Gearsets: []api.GearsetView{{
+			ID:        "gs-1",
+			Loadout:   simc.Loadout{Items: map[simc.ItemSlot]simc.Item{}},
+			DPS:       130000,
+			DPSStdErr: 12.5,
+		}},
 	}, body)
+}
+
+func (s *JobHandlerTestSuite) TestFindJobByID_OmitsEmptyItems() {
+	staff := simc.Item{Slot: simc.SlotGroupWeapon, ID: 1}
+	stored := map[simc.ItemSlot]simc.Item{
+		simc.ItemSlotMainHand: staff,
+		simc.ItemSlotOffHand:  simc.EmptyItem,
+		simc.ItemSlotHead:     {Slot: simc.SlotGroupHead},
+	}
+	s.svc.job = models.Job{
+		ID:       jobID,
+		Status:   models.StatusDone,
+		Gearsets: []models.GearsetResult{{ID: "gs-1", Loadout: simc.Loadout{Items: stored}}},
+	}
+
+	var body api.JobView
+	s.decode(s.getJob(), &body)
+
+	s.Require().Len(body.Gearsets, 1)
+	s.Equal(map[simc.ItemSlot]simc.Item{simc.ItemSlotMainHand: staff}, body.Gearsets[0].Loadout.Items)
+	s.Len(stored, 3, "the job itself must not change")
 }
 
 func (s *JobHandlerTestSuite) TestUnexpectedServiceError() {
@@ -344,28 +371,36 @@ func (s *JobHandlerTestSuite) TestUnexpectedServiceError() {
 
 func (s *JobHandlerTestSuite) TestJobStatusEvents() {
 	simErr := "simc exited with status 1"
-	status := func(st models.Status) models.JobStatusChanged {
+	changed := func(st models.Status) models.JobStatusChanged {
 		return models.JobStatusChanged{JobID: jobID, Status: st}
+	}
+	event := func(st models.Status) api.JobStatusEvent {
+		return api.JobStatusEvent{JobID: jobID, Status: st}
 	}
 	cases := map[string]struct {
 		snapshot models.Job
 		events   []models.JobStatusChanged
-		want     []models.JobStatusChanged
+		want     []api.JobStatusEvent
 	}{
 		"finished job sends only its final status": {
 			snapshot: models.Job{ID: jobID, Status: models.StatusError, Error: &simErr},
-			events:   []models.JobStatusChanged{status(models.StatusInProgress)},
-			want:     []models.JobStatusChanged{{JobID: jobID, Status: models.StatusError, Error: &simErr}},
+			events:   []models.JobStatusChanged{changed(models.StatusInProgress)},
+			want:     []api.JobStatusEvent{{JobID: jobID, Status: models.StatusError, Error: &simErr}},
 		},
 		"running job streams changes until a final status": {
 			snapshot: models.Job{ID: jobID, Status: models.StatusPending},
-			events:   []models.JobStatusChanged{status(models.StatusInProgress), status(models.StatusDone), status(models.StatusInProgress)},
-			want:     []models.JobStatusChanged{status(models.StatusPending), status(models.StatusInProgress), status(models.StatusDone)},
+			events:   []models.JobStatusChanged{changed(models.StatusInProgress), changed(models.StatusDone), changed(models.StatusInProgress)},
+			want:     []api.JobStatusEvent{event(models.StatusPending), event(models.StatusInProgress), event(models.StatusDone)},
+		},
+		"failure while running carries its error": {
+			snapshot: models.Job{ID: jobID, Status: models.StatusInProgress},
+			events:   []models.JobStatusChanged{{JobID: jobID, Status: models.StatusError, Error: &simErr}},
+			want:     []api.JobStatusEvent{event(models.StatusInProgress), {JobID: jobID, Status: models.StatusError, Error: &simErr}},
 		},
 		"stream ends when the subscription closes": {
 			snapshot: models.Job{ID: jobID, Status: models.StatusPending},
-			events:   []models.JobStatusChanged{status(models.StatusInProgress)},
-			want:     []models.JobStatusChanged{status(models.StatusPending), status(models.StatusInProgress)},
+			events:   []models.JobStatusChanged{changed(models.StatusInProgress)},
+			want:     []api.JobStatusEvent{event(models.StatusPending), event(models.StatusInProgress)},
 		},
 	}
 	for name, tc := range cases {
@@ -447,4 +482,15 @@ func (s *JobHandlerTestSuite) TestOpenAPIDocumentsReplay() {
 	s.Require().NotNil(replay)
 	s.Require().Contains(replay.Content, "application/json")
 	s.Equal("#/components/schemas/JobView", replay.Content["application/json"].Schema.Ref)
+}
+
+func (s *JobHandlerTestSuite) TestOpenAPIDocumentsEverySlotGroup() {
+	var want []any
+	for group := range simc.SlotsByGroup {
+		want = append(want, string(group))
+	}
+	schema := s.Api.OpenAPI().Components.Schemas.Map()["Item"]
+
+	s.Require().NotNil(schema)
+	s.ElementsMatch(want, schema.Properties["slot"].Enum)
 }
