@@ -27,7 +27,7 @@ package {{.Package}}
 // items is sorted by ID.
 var items = []ItemData{
 {{- range .Items}}
-	{ID: {{.ID}}, InventoryType: {{.InventoryType}}, Class: {{.Class}}, Subclass: {{.Subclass}}, SetID: {{.SetID}}},
+	{ID: {{.ID}}, UniqueEquipped: {{.UniqueEquipped}}, InventoryType: {{.InventoryType}}, Class: {{.Class}}, Subclass: {{.Subclass}}, SetID: {{.SetID}}},
 {{- end}}
 }
 `))
@@ -218,18 +218,22 @@ func parseInitializer(s *scanner.Scanner) (node, error) {
 
 const (
 	colID            = 1
+	colFlags1        = 2
 	colInventoryType = 10
 	colClass         = 11
 	colSubclass      = 12
 	colSetID         = 24
+
+	itemFlagUniqueEquipped = 0x00080000
 )
 
 type item struct {
-	ID            uint64
-	InventoryType uint64
-	Class         uint64
-	Subclass      uint64
-	SetID         uint64
+	ID             uint64
+	UniqueEquipped bool
+	InventoryType  uint64
+	Class          uint64
+	Subclass       uint64
+	SetID          uint64
 }
 
 func newItem(n node) (item, error) {
@@ -253,6 +257,13 @@ func newItem(n node) (item, error) {
 	}
 	if i.SetID, err = strconv.ParseUint(n.List[colSetID].Val, 10, 32); err != nil {
 		return item{}, fmt.Errorf("failed to parse SetID: %w", err)
+	}
+
+	// bitwise flags
+	if flags1, err := strconv.ParseUint(n.List[colFlags1].Val, 0, 32); err != nil {
+		return item{}, fmt.Errorf("failed to parse flags1: %w", err)
+	} else {
+		i.UniqueEquipped = flags1&itemFlagUniqueEquipped != 0
 	}
 
 	return i, err

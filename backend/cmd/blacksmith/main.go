@@ -9,6 +9,8 @@ import (
 	"github.com/RobertsMJ/simc-cloud/backend/platform/natsx"
 )
 
+var _ gearset.GearsetGenerator = (*gearset.Service)(nil)
+
 func BuildOptions() []fx.Option {
 	return []fx.Option{
 		natsx.Module,

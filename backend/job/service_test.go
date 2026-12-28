@@ -47,7 +47,7 @@ func (p *fakePublisher) Publish(_ context.Context, msg models.GenerateGearsets) 
 
 type fakeCounter struct{ count int }
 
-func (c fakeCounter) CountGearsets(simc.Loadout, models.Candidates) int { return c.count }
+func (c fakeCounter) CountGearsets(models.JobSpec) int { return c.count }
 
 type JobServiceTestSuite struct {
 	suite.Suite

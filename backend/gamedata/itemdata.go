@@ -1,15 +1,21 @@
 package gamedata
 
+import (
+	"fmt"
+	"slices"
+)
+
 //go:generate go run gen.go -i ./data/item_data.inc -o items_gen.go -c $SIMC_VERSION
 
 // ItemData is the subset of simc's dbc_item_data_t (engine/dbc/item_data.hpp)
 // that gearset constraints need. Comments give the column in item_data.inc.
 type ItemData struct {
-	ID            uint32        // 1
-	InventoryType InventoryType // 10
-	Class         ItemClass     // 11
-	Subclass      ItemSubclass  // 12: meaning depends on Class
-	SetID         uint32        // 24: 0 when not part of a set
+	ID             uint32        // 1
+	UniqueEquipped bool          // 2 flags_1
+	InventoryType  InventoryType // 10
+	Class          ItemClass     // 11
+	Subclass       ItemSubclass  // 12: meaning depends on Class
+	SetID          uint32        // 24: 0 when not part of a set
 }
 
 // InventoryType mirrors simc's inventory_type (engine/dbc/data_enums.hh).
@@ -93,3 +99,24 @@ const (
 	ArmorSubclassCosmetic ItemSubclass = 5
 	ArmorSubclassShield   ItemSubclass = 6
 )
+
+var ErrItemNotFound = fmt.Errorf("not found")
+
+func GetItemDataByID(id int) (*ItemData, error) {
+	id32 := uint32(id)
+	idx, ok := slices.BinarySearchFunc(items, id, func(i ItemData, id int) int {
+		switch {
+		case i.ID < id32:
+			return -1
+		case i.ID > id32:
+			return 1
+		default:
+			return 0
+		}
+	})
+	if !ok {
+		return nil, fmt.Errorf("%v: ID %d", ErrItemNotFound, id)
+	}
+	found := items[idx]
+	return &found, nil
+}

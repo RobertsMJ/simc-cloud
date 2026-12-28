@@ -12,7 +12,7 @@ import (
 )
 
 type GearsetGenerator interface {
-	GenerateGearsets(baseline simc.Loadout, options models.Candidates) []simc.Loadout
+	GenerateGearsets(models.JobSpec) []simc.Loadout
 }
 
 type Handler struct {
@@ -35,7 +35,7 @@ func (h *Handler) Handle(ctx context.Context, req models.GenerateGearsets) error
 	log := h.log.With("job_id", req.JobID)
 	log.Info("handling gearset generation")
 
-	gearsets := h.generator.GenerateGearsets(req.Spec.Base, req.Spec.Options)
+	gearsets := h.generator.GenerateGearsets(req.Spec)
 	log.Info("generated gearsets", "count", len(gearsets))
 	profileSets := make(map[string]simc.Loadout)
 	for _, gs := range gearsets {

@@ -9,15 +9,15 @@ import (
 	"go.uber.org/fx"
 )
 
-type RunSimTestSuite struct {
+type TargetDummyTestSuite struct {
 	suite.Suite
 }
 
-func TestRunSimTestSuite(t *testing.T) {
-	suite.Run(t, new(RunSimTestSuite))
+func TestTargetDummyTestSuite(t *testing.T) {
+	suite.Run(t, new(TargetDummyTestSuite))
 }
 
-func (s *RunSimTestSuite) TestApp() {
+func (s *TargetDummyTestSuite) TestApp() {
 	combinedOptions := append(platform.DefaultOptions(), main.BuildOptions()...)
 	s.NoError(fx.ValidateApp(combinedOptions...))
 }

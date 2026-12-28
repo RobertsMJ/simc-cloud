@@ -45,8 +45,7 @@ const (
 	SlotGroupFeet     SlotGroup = SlotGroup(ItemSlotFeet)
 	SlotGroupFinger   SlotGroup = "finger"
 	SlotGroupTrinket  SlotGroup = "trinket"
-	SlotGroupMainHand SlotGroup = SlotGroup(ItemSlotMainHand)
-	SlotGroupOffHand  SlotGroup = SlotGroup(ItemSlotOffHand)
+	SlotGroupWeapon   SlotGroup = "weapon"
 )
 
 var SlotsByGroup = map[SlotGroup][]ItemSlot{
@@ -62,8 +61,7 @@ var SlotsByGroup = map[SlotGroup][]ItemSlot{
 	SlotGroupFeet:     {ItemSlotFeet},
 	SlotGroupFinger:   {ItemSlotFinger1, ItemSlotFinger2},
 	SlotGroupTrinket:  {ItemSlotTrinket1, ItemSlotTrinket2},
-	SlotGroupMainHand: {ItemSlotMainHand},
-	SlotGroupOffHand:  {ItemSlotOffHand},
+	SlotGroupWeapon:   {ItemSlotMainHand, ItemSlotOffHand},
 }
 
 var groupBySlot = func() map[ItemSlot]SlotGroup {

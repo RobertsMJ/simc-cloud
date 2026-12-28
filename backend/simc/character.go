@@ -47,6 +47,10 @@ func (c Character) render() string {
 	}, "\n")
 }
 
+func (c Character) GetSpec() WowSpec {
+	return WowSpec(fmt.Sprintf("%s_%s", c.Class, c.Spec))
+}
+
 func isCharacterKey(key string) bool {
 	if _, err := newWowClass(key); err == nil {
 		return true
@@ -156,3 +160,61 @@ func newWowClass(s string) (WowClass, error) {
 	}
 	return "", fmt.Errorf("invalid wow class: %s", s)
 }
+
+// WowSpec identifies a class specialization as "<class>_<spec>", using simc's names for both.
+type WowSpec string
+
+const (
+	WowSpecDKBlood  WowSpec = "deathknight_blood"
+	WowSpecDKFrost  WowSpec = "deathknight_frost"
+	WowSpecDKUnholy WowSpec = "deathknight_unholy"
+
+	WowSpecDHDevourer  WowSpec = "demonhunter_devourer"
+	WowSpecDHHavoc     WowSpec = "demonhunter_havoc"
+	WowSpecDHVengeance WowSpec = "demonhunter_vengeance"
+
+	WowSpecDruidBalance     WowSpec = "druid_balance"
+	WowSpecDruidFeral       WowSpec = "druid_feral"
+	WowSpecDruidGuardian    WowSpec = "druid_guardian"
+	WowSpecDruidRestoration WowSpec = "druid_restoration"
+
+	WowSpecEvokerAugmentation WowSpec = "evoker_augmentation"
+	WowSpecEvokerDevastation  WowSpec = "evoker_devastation"
+	WowSpecEvokerPreservation WowSpec = "evoker_preservation"
+
+	WowSpecHunterBeastMastery WowSpec = "hunter_beast_mastery"
+	WowSpecHunterMarksmanship WowSpec = "hunter_marksmanship"
+	WowSpecHunterSurvival     WowSpec = "hunter_survival"
+
+	WowSpecMageArcane WowSpec = "mage_arcane"
+	WowSpecMageFire   WowSpec = "mage_fire"
+	WowSpecMageFrost  WowSpec = "mage_frost"
+
+	WowSpecMonkBrewmaster WowSpec = "monk_brewmaster"
+	WowSpecMonkMistweaver WowSpec = "monk_mistweaver"
+	WowSpecMonkWindwalker WowSpec = "monk_windwalker"
+
+	WowSpecPaladinHoly        WowSpec = "paladin_holy"
+	WowSpecPaladinProtection  WowSpec = "paladin_protection"
+	WowSpecPaladinRetribution WowSpec = "paladin_retribution"
+
+	WowSpecPriestDiscipline WowSpec = "priest_discipline"
+	WowSpecPriestHoly       WowSpec = "priest_holy"
+	WowSpecPriestShadow     WowSpec = "priest_shadow"
+
+	WowSpecRogueAssassination WowSpec = "rogue_assassination"
+	WowSpecRogueOutlaw        WowSpec = "rogue_outlaw"
+	WowSpecRogueSubtlety      WowSpec = "rogue_subtlety"
+
+	WowSpecShamanElemental   WowSpec = "shaman_elemental"
+	WowSpecShamanEnhancement WowSpec = "shaman_enhancement"
+	WowSpecShamanRestoration WowSpec = "shaman_restoration"
+
+	WowSpecWarlockAffliction  WowSpec = "warlock_affliction"
+	WowSpecWarlockDemonology  WowSpec = "warlock_demonology"
+	WowSpecWarlockDestruction WowSpec = "warlock_destruction"
+
+	WowSpecWarriorArms       WowSpec = "warrior_arms"
+	WowSpecWarriorFury       WowSpec = "warrior_fury"
+	WowSpecWarriorProtection WowSpec = "warrior_protection"
+)

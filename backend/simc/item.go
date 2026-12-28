@@ -21,7 +21,7 @@ const (
 )
 
 type Item struct {
-	Slot SlotGroup `json:"slot"`
+	Slot SlotGroup `json:"slot,omitempty" required:"true"`
 	Name string    `json:"name,omitempty"`
 	ID   int       `json:"id"`
 
@@ -36,6 +36,8 @@ type Item struct {
 	CraftingQuality     int    `json:"crafting_quality,omitempty"`
 	TitanDiscID         int    `json:"titan_disc_id,omitempty"`
 }
+
+var EmptyItem = Item{ID: -1}
 
 func newItem(s statement) (Item, error) {
 	var i Item
@@ -89,6 +91,10 @@ func isItemKey(key string) bool {
 }
 
 func (i Item) render(slot ItemSlot) string {
+	if i.ID == EmptyItem.ID {
+		return fmt.Sprintf("%s=none", slot)
+	}
+
 	res := []string{
 		fmt.Sprintf(`%s=`, slot),
 		fmt.Sprintf(`id=%d`, i.ID),
@@ -126,4 +132,16 @@ func (i Item) render(slot ItemSlot) string {
 	}
 
 	return strings.Join(res, ",")
+}
+
+func (i Item) Identity() string {
+	return fmt.Sprintf(
+		"%d|%s|%s|%s|%s|%d|%d",
+		i.ID,
+		i.BonusID.render(),
+		i.GemID.render(),
+		i.EnchantID.render(),
+		i.CraftedStats.render(),
+		i.CraftingQuality,
+		i.ContentTuning)
 }
