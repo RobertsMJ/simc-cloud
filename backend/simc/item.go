@@ -21,7 +21,7 @@ const (
 )
 
 type Item struct {
-	Slot SlotGroup `json:"slot,omitempty" required:"true"`
+	Slot SlotGroup `json:"slot,omitempty" required:"true" enum:"head,neck,shoulder,back,chest,wrist,hands,waist,legs,feet,finger,trinket,weapon"`
 	Name string    `json:"name,omitempty"`
 	ID   int       `json:"id"`
 
@@ -38,6 +38,11 @@ type Item struct {
 }
 
 var EmptyItem = Item{ID: -1}
+
+// IsEmpty also covers the zero Item, which is what a missing slot reads as.
+func (i Item) IsEmpty() bool {
+	return i.ID == 0 || i.ID == EmptyItem.ID
+}
 
 func newItem(s statement) (Item, error) {
 	var i Item

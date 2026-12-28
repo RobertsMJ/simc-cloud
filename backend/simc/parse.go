@@ -8,8 +8,8 @@ import (
 type AddonExport struct {
 	Character    Character         `json:"character"`
 	Equipped     Loadout           `json:"equipped"`
-	Bags         []Item            `json:"bags"`
-	SavedTalents []Talent          `json:"savedTalents"`
+	Bags         []Item            `json:"bags" nullable:"false"`
+	SavedTalents []Talent          `json:"savedTalents" nullable:"false"`
 	Metadata     map[string]string `json:"metadata"`
 }
 
