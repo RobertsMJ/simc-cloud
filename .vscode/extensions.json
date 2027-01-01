@@ -6,6 +6,11 @@
         "docker.docker",
         "golang.go",
         "ms-kubernetes-tools.vscode-kubernetes-tools",
-        "redhat.vscode-yaml"
+        "redhat.vscode-yaml",
+        "Vue.volar",
+        "vitest.explorer",
+        "dbaeumer.vscode-eslint",
+        "EditorConfig.EditorConfig",
+        "oxc.oxc-vscode"
     ]
 }

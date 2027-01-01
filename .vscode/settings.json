@@ -12,5 +12,28 @@
         "chart/**/*.yaml": "helm-template",
         "chart/**/*.tpl": "helm-template"
     },
-    "go.buildTags": "integration"
+    "go.buildTags": "integration",
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+        "package.json": "package-lock.json, eslint.config.*, .oxlintrc.json, .oxfmtrc.json, .editorconfig",
+        "tsconfig.json": "tsconfig.*.json, env.d.ts",
+        "vite.config.ts": "vitest.config.ts, orval.config.ts",
+        ".gitignore": ".gitattributes",
+        "*.ts": "${capture}.spec.ts, ${capture}.test.ts",
+        "*.vue": "${capture}.spec.ts, ${capture}.test.ts"
+    },
+    "[vue][typescript]": {
+        "editor.defaultFormatter": "oxc.oxc-vscode",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.fixAll": "explicit"
+        }
+    },
+    "[typescript]": {
+        "editor.defaultFormatter": "oxc.oxc-vscode"
+    },
+    "[vue]": {
+        "editor.defaultFormatter": "oxc.oxc-vscode"
+    }
 }

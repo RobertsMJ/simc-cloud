@@ -23,15 +23,13 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-package-lock.json
-yarn.lock
 .pnpm-debug.log
 
 # Vite/Vue
 dist/
 *.local
-.env.*
-!.env.example
+.env.local
+.env.*.local
 .vitepress/dist
 .cache/
 .idea/
@@ -59,5 +57,6 @@ dist/
 .task/
 
 profiles/results
-*.local.*
-temp
+*.local.md
+.claude/settings.local.json
+/temp/
