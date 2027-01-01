@@ -28,9 +28,19 @@ async function onInputChanged() {
   <label for="addonInput">YEP</label>
   <textarea name="addonInput" v-model="addonInput" @change="onInputChanged" />
 
-  <pre v-if="parsedInput">
-    {{ parsedInput }}
-  </pre>
+  <div v-if="parsedInput">
+    <!-- {{ parsedInput }} -->
+    <template v-for="(item, idx) in parsedInput.equipped.items" :key="idx">
+      <!-- TODO: wowhead tooltip -->
+      <a
+        :href="`https://www.wowhead.com/item=${item.id}`"
+        :data-wowhead="`bonus=${item.bonus_id?.join(':')}`"
+        data-game="wow"
+        data-type="item"
+        >{{ item.id }}</a
+      >
+    </template>
+  </div>
   <pre v-if="parseError">
     {{ parseError }}
   </pre>

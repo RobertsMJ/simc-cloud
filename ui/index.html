@@ -1,12 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="">
   <head>
-    <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vite App</title>
+    <!-- https://www.wowhead.com/tooltips -->
+    <script>
+      const whTooltips = { colorLinks: true, iconizeLinks: true, renameLinks: true, iconSize: 'large'  }
+    </script>
+    <script src="https://wow.zamimg.com/js/tooltips.js"></script>
   </head>
   <body>
+    <a href="https://www.wowhead.com/item=31015" data-game="wow" data-type="item"  class="q4 icontinyl">test</a>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
