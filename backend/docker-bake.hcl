@@ -3,7 +3,7 @@ variable "TAG" { default = "dev" }
 # The commit images are built from, which their license notices point to. Bake can't run git, so Task supplies it.
 variable "REVISION" { default = "unknown" }
 
-variable "SIMC_COMMIT" { default = "852a46667bbc4603f6206cc5b7653189cd84f039" }
+variable "SIMC_COMMIT" { default = "bb9be47e9f7eebabcbf0b750f07010b83f9c639d" }
 # The simc branch SIMC_COMMIT is taken from; simc reports it in its JSON output.
 variable "SIMC_BRANCH" { default = "midnight" }
 variable "SIMC_IMAGE" { default = "ghcr.io/robertsmj/simc/simc" }
